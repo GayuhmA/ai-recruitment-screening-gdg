@@ -2,13 +2,16 @@
 
 **Question:** does a multi-agent pipeline (planner → workers → judge, built with LangGraph) score CVs better than a single LLM call?
 
-Recruiters screen hundreds of CVs, and AI scores are hard to trust. This repo compares two scorers on the same CVs against human rankings (Spearman ρ, top-10 overlap, paired bootstrap CI). Every worker that stops records *why* it stopped (`completed`, `judge_rejected`, `step_limit`, `tool_error`, `parse_failed`, `invalid_evidence`, `timeout`, `budget_exceeded`) as data, not as a log line.
+Recruiters screen hundreds of CVs, and AI scores are hard to trust. This lab sits next to the AI CV Screen app in this repo (`apps/`) and compares two scorers on the same CVs against human rankings (Spearman ρ, top-10 overlap, paired bootstrap CI). Every worker that stops records *why* it stopped (`completed`, `judge_rejected`, `step_limit`, `tool_error`, `parse_failed`, `invalid_evidence`, `timeout`, `budget_exceeded`) as data, not as a log line.
 
-**Status:** Phase 0 – foundation. Results will appear here once they exist, reported as they are.
+**Status:** Phase 2 – baseline scorecard done for 2 jobs; multi-agent scorer built and tested, real run pending. Results are reported as they are.
 
 ## Run the tests
 
+Every command runs from this folder:
+
 ```bash
+cd lab/cv-screen-agents
 uv sync
 uv run pytest
 ```
