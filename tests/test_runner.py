@@ -1,0 +1,52 @@
+import shutil
+from pathlib import Path
+
+import pytest
+
+from cv_screen.data import load_cvs, load_job
+from cv_screen.llm import FakeLLM, QuotaExhausted
+from cv_screen.models import Criteria, Criterion
+from cv_screen.runner import load_traces, run_eval, trace_path
+
+FIXTURES = Path(__file__).parent / "fixtures"
+CRIT = Criteria(job_id="demo", items=[
+    Criterion(id="python", name="Python", weight=0.5, evidence_hint="h"),
+    Criterion(id="sql", name="SQL", weight=0.3, evidence_hint="h"),
+    Criterion(id="git", name="Git", weight=0.2, evidence_hint="h"),
+])
+OK = {"scores": [{"criterion_id": c, "score": 3, "evidence": [], "reasoning": "r"} for c in ("python", "sql", "git")]}
+
+
+@pytest.fixture
+def root(tmp_path):
+    shutil.copytree(FIXTURES / "data", tmp_path / "data")
+    return tmp_path
+
+
+def test_run_eval_writes_and_resumes(root):
+    job, cvs = load_job(root, "demo"), load_cvs(root, "public")
+    first = run_eval(root, job, cvs, CRIT, FakeLLM([OK, OK, OK]), ["baseline"])
+    assert len(first) == 3
+    for t in first:
+        assert trace_path(root, t) == root / "results/runs/public/demo/baseline" / f"{t.cv_id}.json"
+        assert trace_path(root, t).is_file()
+    resumed_llm = FakeLLM([])
+    second = run_eval(root, job, cvs, CRIT, resumed_llm, ["baseline"])
+    assert resumed_llm.calls == []
+    assert [t.model_dump() for t in second] == [t.model_dump() for t in first]
+    assert len(load_traces(root)) == 3
+
+
+def test_quota_mid_run_leaves_no_trace_for_that_cv(root):
+    job, cvs = load_job(root, "demo"), load_cvs(root, "public")
+    with pytest.raises(QuotaExhausted):
+        run_eval(root, job, cvs, CRIT, FakeLLM([OK, QuotaExhausted("429")]), ["baseline"])
+    written = sorted(p.stem for p in (root / "results/runs/public/demo/baseline").glob("*.json"))
+    assert written == [cvs[0].cv_id]
+    done = run_eval(root, job, cvs, CRIT, FakeLLM([OK, OK]), ["baseline"])
+    assert len(done) == 3
+
+
+def test_unknown_scorer_rejected(root):
+    with pytest.raises(ValueError):
+        run_eval(root, load_job(root, "demo"), [], CRIT, FakeLLM([]), ["magic"])

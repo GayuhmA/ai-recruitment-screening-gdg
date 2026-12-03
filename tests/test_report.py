@@ -1,0 +1,48 @@
+from cv_screen.models import Final, StopReason, Trace, TraceEvent
+from cv_screen.report import scorecard_md, stop_reasons_md
+
+
+def tr(cv_id, score, reason=StopReason.completed, split="public", scorer="baseline", job="demo", t=2.0, tokens=100):
+    return Trace(run_id="r", job_id=job, cv_id=cv_id, split=split, scorer=scorer, model="fake",
+                 final=Final(score=score, reason=reason),
+                 events=[TraceEvent(t=t, node=scorer, worker=scorer, status="stopped", reason=reason, tokens=tokens)])
+
+
+HUMAN = {"demo": {"a": 1.0, "b": 3.0, "c": 5.0}}
+
+
+def test_scorecard_reports_excluded_and_na():
+    traces = [tr("a", 3.0), tr("b", 3.0), tr("c", None, StopReason.parse_failed)]
+    md = scorecard_md(["demo"], HUMAN, traces)
+    assert "dikeluarkan: 1" in md
+    assert "ρ = n/a" in md
+    assert "gagal: 33%" in md
+    assert "## demo" in md and "## gabungan" in md
+
+
+def test_scorecard_reports_rho_and_topk():
+    md = scorecard_md(["demo"], HUMAN, [tr("a", 1.5), tr("b", 2.5), tr("c", 4.0)])
+    assert "ρ = 1.00" in md and "top-10: 3/3" in md and "n = 3" in md
+
+
+def test_scorecard_private_split_has_no_cv_ids():
+    human = {"demo": {"friend-ani": 2.0, "friend-budi": 4.0}}
+    traces = [tr("friend-ani", 2.0, split="private"), tr("friend-budi", 4.5, split="private")]
+    md = scorecard_md(["demo"], human, traces)
+    assert "private" in md
+    assert "friend-ani" not in md and "friend-budi" not in md
+
+
+def test_scorecard_compares_against_baseline_only_when_ci_excludes_zero():
+    human = {"demo": {f"cv{i}": float(i) for i in range(12)}}
+    base = [tr(f"cv{i}", float(i)) for i in range(12)]
+    other = [tr(f"cv{i}", float(i), scorer="multi_agent") for i in range(12)]
+    md = scorecard_md(["demo"], human, base + other)
+    assert "selisih ρ multi_agent − baseline" in md
+    assert "tidak berbeda nyata pada n = 12" in md
+
+
+def test_stop_reasons_counts():
+    md = stop_reasons_md([tr("a", 3.0), tr("b", None, StopReason.tool_error), tr("c", None, StopReason.tool_error)])
+    assert "| baseline | baseline | tool_error | 2 |" in md
+    assert "| baseline | baseline | completed | 1 |" in md

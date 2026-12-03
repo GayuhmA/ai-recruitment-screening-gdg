@@ -14,3 +14,19 @@ uv run pytest
 ```
 
 Design: [docs/design.md](docs/design.md) (Indonesian).
+
+## How it runs
+
+```bash
+cp .env.example .env            # set CV_SCREEN_MODEL (google_genai:<free-tier model>) and GOOGLE_API_KEY
+uv run python -m cv_screen.djinni cvs --n 50 --seed 0          # sample public CVs (see data/SOURCES.md)
+# label every CV for each job BEFORE planning: data/labels/<job_id>.csv (see data/labels/README.md)
+uv run screen plan --job ai-engineer-junior                    # criteria, generated once, committed
+uv run screen eval --job ai-engineer-junior                    # baseline scores + results/<date>/scorecard.md
+uv run screen report                                           # rebuild reports from traces, no LLM
+```
+
+- Every LLM response is cached in `.cache/llm/`, so re-running costs no quota.
+- If the free-tier quota runs out mid-run, `eval` stops, keeps finished traces and resumes on the next run.
+- One JSON trace per (job, CV, scorer) in `results/runs/` (schema `cv-trace/1`, not committed).
+- Friends' CVs go in `data/private/cvs/` (git-ignored) and are only ever reported as aggregates.
