@@ -1,6 +1,6 @@
 from cv_screen.llm import Budget, RoutedFakeLLM
 from cv_screen.models import CV, Criteria, Criterion, JobDesc, StopReason
-from cv_screen.multi_agent import score_multi_agent
+from cv_screen.multi_agent import MAX_RETRIES, score_multi_agent
 
 JOB = JobDesc(job_id="demo", title="Backend Intern", text="Python, SQL, Git")
 CRIT = Criteria(job_id="demo", items=[
@@ -53,3 +53,56 @@ def test_event_tokens_sum_to_the_calls_made():
     llm = RoutedFakeLLM(route({"python": 4, "sql": 3, "git": 5}), tokens=100)
     t = run(llm)
     assert sum(e.tokens or 0 for e in t.events) == 100 * len(llm.calls)  # report.py sums every event's tokens
+
+
+def bad_quote_then(score_on, good=4):
+    return lambda a: {"criterion_id": "sql", "score": good, "reasoning": "r",
+                      "evidence": ["PostgreSQL"] if a >= score_on else ["MySQL"]}
+
+
+def test_verifier_retry_recovers():
+    llm = RoutedFakeLLM(route({"python": 4, "sql": bad_quote_then(2), "git": 5}))
+    t = run(llm)
+    assert t.final.reason == StopReason.completed and t.final.score == 4.2
+    sql_users = [u for _, u in llm.calls if u.startswith("CRITERION sql")]
+    assert [u.split("\n")[1] for u in sql_users] == ["ATTEMPT 1", "ATTEMPT 2"]  # retry is a fresh prompt
+    assert "MySQL" in sql_users[1]  # feedback names the bad quote
+
+
+def test_invalid_evidence_after_max_retries():
+    t = run(RoutedFakeLLM(route({"python": 4, "sql": bad_quote_then(99), "git": 5})))
+    assert (t.final.score, t.final.reason) == (None, StopReason.invalid_evidence)
+    assert stopped(t)["verifier"] == StopReason.invalid_evidence
+    assert sum(1 for e in t.events if e.worker == "scorer:sql" and e.status == "scored") == 1 + MAX_RETRIES
+
+
+def reject_git(until):
+    return lambda n: ({"accept": False, "rejections": [{"criterion_id": "git", "feedback": "f"}]}
+                      if n <= until else {"accept": True})
+
+
+def test_judge_reject_then_accept():
+    llm = RoutedFakeLLM(route({"python": 4, "sql": 3, "git": 5}, reject_git(1)))
+    t = run(llm)
+    assert t.final.reason == StopReason.completed
+    git = [u for _, u in llm.calls if u.startswith("CRITERION git")]
+    assert len(git) == 2 and "FEEDBACK f" in git[1]  # rejected criterion re-scored with the judge's feedback
+
+
+def test_judge_rejected_after_max_retries():
+    t = run(RoutedFakeLLM(route({"python": 4, "sql": 3, "git": 5}, reject_git(99))))
+    assert (t.final.reason, stopped(t)["judge"]) == (StopReason.judge_rejected, StopReason.judge_rejected)
+
+
+def test_judge_rejection_with_unknown_id_counts_as_accept():
+    def unknown(n):
+        return {"accept": False, "rejections": [{"criterion_id": "docker", "feedback": "f"}]}
+    t = run(RoutedFakeLLM(route({"python": 4, "sql": 3, "git": 5}, unknown)))
+    assert t.final.reason == StopReason.completed
+    assert "docker" in next(e.detail for e in t.events if e.worker == "judge" and e.status == "stopped")
+
+
+def test_step_limit_from_recursion_limit():
+    t = run(RoutedFakeLLM(route({"python": 4, "sql": 3, "git": 5}, reject_git(99))), recursion_limit=4)
+    assert (t.final.score, t.final.reason) == (None, StopReason.step_limit)
+    assert stopped(t) == {"graph": StopReason.step_limit}

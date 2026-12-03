@@ -7,6 +7,7 @@ import operator
 from pathlib import Path
 from typing import Annotated, TypedDict
 
+from langgraph.errors import GraphRecursionError
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 from pydantic import BaseModel
@@ -53,6 +54,11 @@ class _State(TypedDict, total=False):
     ran: Annotated[list[str], operator.add]  # workers in the order they first ran
     events: Annotated[list[TraceEvent], operator.add]  # intermediate events
     failures: Annotated[list[TraceEvent], operator.add]  # "stopped" events with a reason other than completed
+    attempts: Annotated[dict[str, int], _merge]  # latest scorer attempt per criterion
+    evidence_retries: dict[str, int]  # written by the verifier only
+    judge_retries: dict[str, int]  # written by the judge only
+    retry: list[tuple[str, str]]  # (criterion id, feedback) to re-score next
+    details: Annotated[dict[str, str], _merge]  # worker -> detail for its "stopped" event
     final_events: list[TraceEvent]
 
 
@@ -86,20 +92,50 @@ def score_multi_agent(job: JobDesc, cv: CV, criteria: Criteria, llm: StructuredL
         user = _scorer_prompt(job, cv, criteria, cid, arg["attempt"], arg["feedback"], arg["parsed"])
         res = llm.ask(SCORER_PROMPT, user, CriterionScore)
         budget.add(res.tokens)
-        event = TraceEvent(t=now(), node="scorer", worker=worker, status="scored")
-        return {"scores": {cid: res.parsed}, "tokens": [(worker, res.tokens)], "ran": [worker], "events": [event]}
+        event = TraceEvent(t=now(), node="scorer", worker=worker, status="scored",
+                           retry=arg["attempt"] - 1 or None)
+        return {"scores": {cid: res.parsed}, "attempts": {cid: arg["attempt"]}, "tokens": [(worker, res.tokens)],
+                "ran": [worker], "events": [event]}
+
+    def send_back(worker: str, reason: StopReason, key: str, state: _State, feedback: list[tuple[str, str]]) -> dict:
+        """Count one retry per rejected criterion in state[key]; past MAX_RETRIES the worker stops with `reason`."""
+        counts = dict(state.get(key, {}))
+        events = []
+        for cid, fb in feedback:
+            counts[cid] = counts.get(cid, 0) + 1
+            events.append(TraceEvent(t=now(), node=worker, worker=worker, status="rejected", target=f"scorer:{cid}",
+                                     retry=counts[cid], detail=fb))
+        over = [cid for cid, _ in feedback if counts[cid] > MAX_RETRIES]
+        failures = [TraceEvent(t=now(), node=worker, worker=worker, status="stopped", reason=reason,
+                               detail=f"still rejected after {MAX_RETRIES} retries: {over}")] if over else []
+        return {key: counts, "events": events, "failures": failures, "retry": [] if over else feedback}
 
     def verifier(state: _State) -> dict:
-        for cid in ids:
-            check(state["scores"][cid], cv.text)
-        return {"ran": ["verifier"]}
+        feedback = [(cid, fb) for cid in ids if (fb := check(state["scores"][cid], cv.text)) is not None]
+        return {**send_back("verifier", StopReason.invalid_evidence, "evidence_retries", state, feedback),
+                "ran": ["verifier"]}
 
     def judge(state: _State) -> dict:
         scores = "\n".join(state["scores"][cid].model_dump_json() for cid in ids)
         crit = "\n".join(f"- {c.id}: {c.name} (evidence: {c.evidence_hint})" for c in criteria.items)
         res = llm.ask(JUDGE_PROMPT, f"JOB\n{job.text}\n\nCRITERIA\n{crit}\n\nSCORES\n{scores}", JudgeVerdict)
         budget.add(res.tokens)
-        return {"tokens": [("judge", res.tokens)], "ran": ["judge"]}
+        v = res.parsed
+        unknown = [r.criterion_id for r in v.rejections if r.criterion_id not in ids]
+        details = {"judge": f"ignored rejections for unknown criteria: {unknown}"} if unknown else {}
+        feedback = [] if v.accept else [(r.criterion_id, r.feedback) for r in v.rejections if r.criterion_id in ids]
+        return {**send_back("judge", StopReason.judge_rejected, "judge_retries", state, feedback),
+                "tokens": [("judge", res.tokens)], "ran": ["judge"], "details": details}
+
+    def then(target: str):
+        def route(state: _State) -> str | list[Send]:
+            if state.get("failures"):
+                return "finish"
+            if state.get("retry"):
+                return [Send("scorer", {"criterion_id": cid, "attempt": state["attempts"][cid] + 1, "feedback": fb,
+                                        "parsed": state["parsed"]}) for cid, fb in state["retry"]]
+            return target
+        return route
 
     def finish(state: _State) -> dict:
         failed = {e.worker: e for e in state.get("failures", [])}
@@ -108,9 +144,11 @@ def score_multi_agent(job: JobDesc, cv: CV, criteria: Criteria, llm: StructuredL
             tokens[worker] = tokens.get(worker, 0) + n
         t = now()
         # Tokens live on the "stopped" events only (worker totals): report.py sums every event's tokens.
-        stops = [(failed.get(w) or TraceEvent(t=t, node=w.split(":")[0], worker=w, status="stopped",
-                                              reason=StopReason.completed)).model_copy(update={"tokens": tokens.get(w)})
+        details = state.get("details", {})
+        stops = [failed.get(w) or TraceEvent(t=t, node=w.split(":")[0], worker=w, status="stopped",
+                                             reason=StopReason.completed, detail=details.get(w))
                  for w in dict.fromkeys(state.get("ran", []))]
+        stops = [e.model_copy(update={"tokens": tokens.get(e.worker)}) for e in stops]
         return {"final_events": stops}
 
     g = StateGraph(_State)
@@ -120,10 +158,17 @@ def score_multi_agent(job: JobDesc, cv: CV, criteria: Criteria, llm: StructuredL
     g.add_edge(START, "parser")
     g.add_conditional_edges("parser", fan_out, ["scorer"])
     g.add_edge("scorer", "verifier")
-    g.add_edge("verifier", "judge")
-    g.add_edge("judge", "finish")
+    g.add_conditional_edges("verifier", then("judge"), ["scorer", "judge", "finish"])
+    g.add_conditional_edges("judge", then("finish"), ["scorer", "finish"])
     g.add_edge("finish", END)
-    state = g.compile().invoke({}, {"recursion_limit": recursion_limit})
+    try:
+        state = g.compile().invoke({}, {"recursion_limit": recursion_limit})
+    except GraphRecursionError:
+        # The graph's state is lost here, so the trace holds one event for the graph itself.
+        stop = TraceEvent(t=now(), node="graph", worker="graph", status="stopped", reason=StopReason.step_limit,
+                          detail=f"recursion_limit={recursion_limit}")
+        return Trace(run_id=run_id, job_id=job.job_id, cv_id=cv.cv_id, split=cv.split, scorer="multi_agent",
+                     model=llm.model, final=Final(score=None, reason=StopReason.step_limit), events=[stop])
 
     stops = state["final_events"]
     failures = sorted((e for e in stops if e.reason != StopReason.completed),
