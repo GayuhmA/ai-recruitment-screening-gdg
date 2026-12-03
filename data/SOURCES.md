@@ -12,6 +12,7 @@
 
 - Dataset: `lang-uk/recruitment-dataset-job-descriptions-english` (MIT), postings with `Exp Years` `no_exp` or `1y`
 - `ai-engineer-junior.md`: `uv run python -m cv_screen.djinni job --keyword Python --seed 0 --job-id ai-engineer-junior`
+- `frontend-junior.md`: `uv run python -m cv_screen.djinni job --keyword JavaScript --seed 0 --job-id frontend-junior`
 
 ## Citation
 
