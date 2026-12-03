@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -55,13 +56,34 @@ class FakeLLM:
 
     def ask(self, system: str, user: str, schema: type[T], fresh: bool = False) -> LLMResult[T]:
         self.calls.append((system, user))
-        item = self.responses.pop(0)
-        if isinstance(item, Exception):
-            raise item
-        try:
-            return LLMResult(schema.model_validate(item), self.tokens)
-        except ValidationError as e:
-            raise LLMParseError(str(e)) from e
+        return _fake_answer(self.responses.pop(0), schema, self.tokens)
+
+
+def _fake_answer[R: BaseModel](item: dict | Exception, schema: type[R], tokens: int) -> LLMResult[R]:
+    if isinstance(item, Exception):
+        raise item
+    try:
+        return LLMResult(schema.model_validate(item), tokens)
+    except ValidationError as e:
+        raise LLMParseError(str(e)) from e
+
+
+class RoutedFakeLLM:
+    """Fake whose answer depends on the prompt, not on call order: parallel graph branches call in any order."""
+
+    def __init__(self, route: Callable[[str, str, type[BaseModel]], dict | Exception], tokens: int = 100,
+                 model: str = "fake"):
+        self.route = route
+        self.tokens = tokens
+        self.model = model
+        self.calls: list[tuple[str, str]] = []
+        self._lock = threading.Lock()
+
+    def ask(self, system: str, user: str, schema: type[T], fresh: bool = False) -> LLMResult[T]:
+        with self._lock:
+            self.calls.append((system, user))
+            item = self.route(system, user, schema)
+        return _fake_answer(item, schema, self.tokens)
 
 
 class CachedLLM:
@@ -149,12 +171,14 @@ class Budget:
         self.clock = clock
         self.start = clock()
         self.tokens = 0
+        self._lock = threading.Lock()  # parallel scorer branches add from worker threads
 
     def elapsed(self) -> float:
         return self.clock() - self.start
 
     def add(self, tokens: int) -> None:
-        self.tokens += tokens
+        with self._lock:
+            self.tokens += tokens
 
     def check(self) -> StopReason | None:
         if self.tokens > self.max_tokens:

@@ -1,6 +1,9 @@
-import pytest
+import threading
 
-from cv_screen.llm import Budget, CachedLLM, FakeLLM, LLMParseError, QuotaExhausted, make_llm
+import pytest
+from pydantic import BaseModel
+
+from cv_screen.llm import Budget, CachedLLM, FakeLLM, LLMParseError, QuotaExhausted, RoutedFakeLLM, make_llm
 from cv_screen.models import Final, StopReason
 
 DONE = {"score": None, "reason": "parse_failed"}
@@ -120,3 +123,30 @@ def test_langchain_llm_transient_errors_retry_later():  # I-6
         with pytest.raises(RetryLater):
             LangChainLLM("m", _StubChat(RuntimeError(msg))).ask("s", "u", Final)
     assert issubclass(QuotaExhausted, RetryLater)
+
+
+class Out(BaseModel):
+    x: int
+
+
+def test_routed_fake_answers_by_prompt_and_raises_exceptions():
+    llm = RoutedFakeLLM(lambda sys, user, schema: QuotaExhausted("429") if "boom" in user else {"x": len(user)})
+    assert llm.ask("s", "abc", Out).parsed.x == 3
+    with pytest.raises(QuotaExhausted):
+        llm.ask("s", "boom", Out)
+    assert llm.calls == [("s", "abc"), ("s", "boom")]
+
+
+def test_routed_fake_invalid_answer_is_parse_error():
+    with pytest.raises(LLMParseError):
+        RoutedFakeLLM(lambda *_: {"y": 1}).ask("s", "u", Out)
+
+
+def test_budget_add_is_thread_safe():
+    b = Budget(10**9, 60)
+    ts = [threading.Thread(target=lambda: [b.add(1) for _ in range(10_000)]) for _ in range(8)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert b.tokens == 80_000
