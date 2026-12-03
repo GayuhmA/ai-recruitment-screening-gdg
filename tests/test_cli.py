@@ -41,3 +41,18 @@ def test_plan_without_labels_exits_1(root, monkeypatch, capsys):
     monkeypatch.setattr(cli, "make_llm", lambda: FakeLLM([CRITERIA]))
     assert cli.main(["plan", "--job", "demo"]) == 1
     assert "label" in capsys.readouterr().err
+
+
+def test_eval_on_provider_outage_exits_1_without_trace(root, monkeypatch, capsys):  # I-6
+    from cv_screen.llm import ProviderUnavailable
+
+    monkeypatch.setattr(cli, "make_llm", lambda: FakeLLM([CRITERIA, ProviderUnavailable("503")]))
+    assert cli.main(["eval", "--job", "demo"]) == 1
+    assert "jalankan ulang" in capsys.readouterr().err.lower()
+    assert not list((root / "results/runs").rglob("*.json"))
+
+
+def test_plan_with_invalid_model_output_exits_1(root, monkeypatch, capsys):  # I-1
+    monkeypatch.setattr(cli, "make_llm", lambda: FakeLLM([{"items": []}]))
+    assert cli.main(["plan", "--job", "demo"]) == 1
+    assert "--force" in capsys.readouterr().err

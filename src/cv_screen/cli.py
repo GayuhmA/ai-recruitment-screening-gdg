@@ -6,7 +6,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from cv_screen.data import labels_exist, load_cvs, load_job, load_labels
-from cv_screen.llm import QuotaExhausted, make_llm
+from cv_screen.llm import LLMParseError, RetryLater, make_llm
 from cv_screen.planner import LabelsMissing, plan_criteria
 from cv_screen.report import scorecard_md, stop_reasons_md
 from cv_screen.runner import load_traces, run_eval
@@ -53,9 +53,12 @@ def main(argv: list[str] | None = None) -> int:
     except LabelsMissing as e:
         print(e, file=sys.stderr)
         return 1
-    except QuotaExhausted:
-        print("kuota LLM habis; jejak yang sudah selesai tersimpan. Jalankan ulang nanti untuk melanjutkan.",
-              file=sys.stderr)
+    except RetryLater as e:
+        print(f"kuota LLM habis atau provider sedang tidak tersedia ({type(e).__name__}); jejak yang sudah selesai "
+              "tersimpan. Jalankan ulang nanti untuk melanjutkan.", file=sys.stderr)
+        return 1
+    except LLMParseError as e:
+        print(f"output Planner tidak valid ({e}); coba lagi: screen plan --job <id> --force", file=sys.stderr)
         return 1
     if args.cmd == "eval":
         print(_write_reports(root))

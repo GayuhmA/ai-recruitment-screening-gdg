@@ -2,6 +2,8 @@
 
 One file per job: `data/labels/<job_id>.csv`, for example `ai-engineer-junior.csv`.
 
+**Friends' CVs:** put their labels in `data/private/labels/<job_id>.csv` (same columns, git-ignored), never in `data/labels/`. Both files are merged when scoring.
+
 ```csv
 cv_id,rater,score
 djinni-a7375a90,dimas,4

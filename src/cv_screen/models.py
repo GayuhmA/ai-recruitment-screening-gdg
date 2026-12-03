@@ -88,6 +88,7 @@ class Trace(BaseModel):
     final: Final
     criteria_scores: list[CriterionScore] = []
     events: list[TraceEvent]
+    config: str | None = None  # fingerprint of model + prompt + criteria; resume re-scores when it changes
 
     @model_validator(mode="after")
     def _score_iff_completed(self) -> "Trace":

@@ -28,14 +28,22 @@ class LLMCallError(Exception):
     """Provider error other than quota; recorded as tool_error."""
 
 
-class QuotaExhausted(Exception):
-    """Rate limit / quota hit. Never recorded in a trace, so a later run retries the CV."""
+class RetryLater(Exception):
+    """Not the CV's fault (quota, overload, network). Never recorded in a trace, so a later run retries the CV."""
+
+
+class QuotaExhausted(RetryLater):
+    """Rate limit / quota hit."""
+
+
+class ProviderUnavailable(RetryLater):
+    """Provider overloaded, timed out or unreachable."""
 
 
 class StructuredLLM(Protocol):
     model: str
 
-    def ask(self, system: str, user: str, schema: type[T]) -> LLMResult[T]: ...
+    def ask(self, system: str, user: str, schema: type[T], fresh: bool = False) -> LLMResult[T]: ...
 
 
 class FakeLLM:
@@ -45,7 +53,7 @@ class FakeLLM:
         self.model = model
         self.calls: list[tuple[str, str]] = []
 
-    def ask(self, system: str, user: str, schema: type[T]) -> LLMResult[T]:
+    def ask(self, system: str, user: str, schema: type[T], fresh: bool = False) -> LLMResult[T]:
         self.calls.append((system, user))
         item = self.responses.pop(0)
         if isinstance(item, Exception):
@@ -62,18 +70,29 @@ class CachedLLM:
         self.model = inner.model
         self.cache_dir = cache_dir
 
-    def ask(self, system: str, user: str, schema: type[T]) -> LLMResult[T]:
+    def ask(self, system: str, user: str, schema: type[T], fresh: bool = False) -> LLMResult[T]:
+        """fresh=True skips the cached answer (still stores the new one)."""
         key = hashlib.sha256(
             json.dumps([self.model, system, user, schema.model_json_schema()], sort_keys=True).encode()
         ).hexdigest()
         path = self.cache_dir / f"{key}.json"
-        if path.is_file():
-            hit = json.loads(path.read_text())
-            return LLMResult(schema.model_validate(hit["parsed"]), hit["tokens"])
+        if path.is_file() and not fresh:
+            try:
+                hit = json.loads(path.read_text())
+                return LLMResult(schema.model_validate(hit["parsed"]), hit["tokens"])
+            except (ValueError, KeyError):
+                pass  # truncated by an interrupted write: treat as a miss
         res = self.inner.ask(system, user, schema)
-        self.cache_dir.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"parsed": res.parsed.model_dump(mode="json"), "tokens": res.tokens}))
+        write_atomic(path, json.dumps({"parsed": res.parsed.model_dump(mode="json"), "tokens": res.tokens}))
         return res
+
+
+def write_atomic(path: Path, text: str) -> None:
+    """Write via a temp file so a Ctrl-C never leaves truncated JSON behind."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text)
+    os.replace(tmp, path)
 
 
 class LangChainLLM:
@@ -82,7 +101,7 @@ class LangChainLLM:
         self.model = model
         self.chat = chat
 
-    def ask(self, system: str, user: str, schema: type[T]) -> LLMResult[T]:
+    def ask(self, system: str, user: str, schema: type[T], fresh: bool = False) -> LLMResult[T]:
         try:
             out = self.chat.with_structured_output(schema, include_raw=True).invoke(
                 [("system", system), ("human", user)]
@@ -91,6 +110,8 @@ class LangChainLLM:
             msg = str(e)
             if "429" in msg or "RESOURCE_EXHAUSTED" in msg:
                 raise QuotaExhausted(msg) from e
+            if any(s in msg.lower() for s in ("503", "unavailable", "overloaded", "timed out", "timeout", "connection")):
+                raise ProviderUnavailable(msg) from e
             raise LLMCallError(msg) from e
         if out.get("parsing_error") or out.get("parsed") is None:
             raise LLMParseError(str(out.get("parsing_error")))

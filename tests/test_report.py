@@ -46,3 +46,18 @@ def test_stop_reasons_counts():
     md = stop_reasons_md([tr("a", 3.0), tr("b", None, StopReason.tool_error), tr("c", None, StopReason.tool_error)])
     assert "| baseline | baseline | tool_error | 2 |" in md
     assert "| baseline | baseline | completed | 1 |" in md
+
+
+def test_scorecard_counts_labels_without_cv_and_cv_without_label():  # I-2
+    human = {"demo": {"a": 1.0, "b": 3.0, "typo": 5.0}}
+    md = scorecard_md(["demo"], human, [tr("a", 1.0), tr("b", 3.0), tr("unlabelled", 2.0)])
+    assert "label tanpa CV: 1" in md and "CV tanpa label: 1" in md
+
+
+def test_scorers_compared_on_the_same_cvs():  # I-4
+    human = {"demo": {f"cv{i}": float(i) for i in range(6)}}
+    base = [tr(f"cv{i}", float(i)) for i in range(6)]
+    other = [tr(f"cv{i}", float(i), scorer="multi_agent") for i in range(5)]
+    other.append(tr("cv5", None, StopReason.judge_rejected, scorer="multi_agent"))
+    md = scorecard_md(["demo"], human, base + other)
+    assert "**baseline**: n = 5, dikeluarkan: 1" in md

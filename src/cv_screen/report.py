@@ -14,7 +14,9 @@ def _key(t: Trace) -> str:
 
 def _section(title: str, human: dict[str, float], traces: list[Trace]) -> list[str]:
     """One heading; per split, per scorer, aggregate numbers only (never CV ids)."""
-    lines = [f"## {title}", ""]
+    scored = {_key(t) for t in traces}
+    lines = [f"## {title}", "",
+             f"label tanpa CV: {len(set(human) - scored)}, CV tanpa label: {len(scored - set(human))}", ""]
     for split in SPLITS:
         in_split = [t for t in traces if t.split == split]
         if not in_split:
@@ -26,7 +28,8 @@ def _section(title: str, human: dict[str, float], traces: list[Trace]) -> list[s
         lines.append(f"### {split}")
         for s in scorers:
             mine = [t for t in in_split if t.scorer == s]
-            ids, excluded = align(labelled, scores[s])
+            # Every scorer on the same CVs (spec §4.2): a scorer that fails on hard CVs cannot pick an easier set.
+            ids, excluded = align(labelled, *scores.values())
             rho = spearman(labelled, scores[s], ids)
             lo, hi = bootstrap_ci(labelled, scores[s], ids)
             hit, k = top_k_overlap(labelled, scores[s], ids)

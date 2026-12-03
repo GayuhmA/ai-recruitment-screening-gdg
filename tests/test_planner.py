@@ -55,3 +55,25 @@ def test_plan_normalises_weights_from_the_model(root):
     raw = {"items": [{**c, "weight": 2} for c in CRITERIA["items"]]}
     crit = plan_criteria(root, load_job(root, "demo"), FakeLLM([raw]))
     assert [round(c.weight, 4) for c in crit.items] == [0.3333, 0.3333, 0.3333]
+
+
+def test_plan_rejects_bad_count_without_caching(root):  # I-1
+    from cv_screen.llm import CachedLLM, LLMParseError
+
+    seven = {"items": [{**CRITERIA["items"][0], "id": f"c{i}"} for i in range(7)]}
+    inner = FakeLLM([seven, CRITERIA])
+    llm = CachedLLM(inner, root / ".cache")
+    with pytest.raises(LLMParseError):
+        plan_criteria(root, load_job(root, "demo"), llm)
+    assert plan_criteria(root, load_job(root, "demo"), llm).job_id == "demo"
+    assert len(inner.calls) == 2
+
+
+def test_plan_force_bypasses_llm_cache(root):  # I-1
+    from cv_screen.llm import CachedLLM
+
+    inner = FakeLLM([CRITERIA, CRITERIA])
+    llm = CachedLLM(inner, root / ".cache")
+    plan_criteria(root, load_job(root, "demo"), llm)
+    plan_criteria(root, load_job(root, "demo"), llm, force=True)
+    assert len(inner.calls) == 2

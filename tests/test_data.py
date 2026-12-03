@@ -60,3 +60,35 @@ def test_scrub_pii_keeps_ordinary_sentences():
 def test_scrub_pii_keeps_year_ranges():
     text = "Backend dev 2019 - 2023, intern 2018-2019 (6 months), 2016 – 2018 (24 months)."
     assert scrub_pii(text) == text
+
+
+def test_private_labels_are_merged_from_ignored_folder(tmp_path):  # C-1
+    (tmp_path / "data/labels").mkdir(parents=True)
+    (tmp_path / "data/private/labels").mkdir(parents=True)
+    (tmp_path / "data/labels/j.csv").write_text("cv_id,rater,score\npub1,me,4\n")
+    (tmp_path / "data/private/labels/j.csv").write_text("cv_id,rater,score\nfriend1,me,2\n")
+    assert load_labels(tmp_path, "j") == {"pub1": 4.0, "friend1": 2.0}
+
+
+def test_labels_exist_counts_private_only_file(tmp_path):  # C-1
+    (tmp_path / "data/private/labels").mkdir(parents=True)
+    (tmp_path / "data/private/labels/j.csv").write_text("cv_id,rater,score\nfriend1,me,2\n")
+    assert labels_exist(tmp_path, "j")
+    assert load_labels(tmp_path, "j") == {"friend1": 2.0}
+
+
+def test_private_cvs_are_scrubbed_on_load(tmp_path):  # I-5
+    (tmp_path / "data/private/cvs").mkdir(parents=True)
+    (tmp_path / "data/private/cvs/f1.txt").write_text("Name: Budi Santoso\nani@mail.com\nlinkedin.com/in/budi-s\n")
+    text = load_cvs(tmp_path, "private")[0].text
+    assert "Budi" not in text and "ani@mail.com" not in text and "linkedin.com/in/budi-s" not in text
+
+
+def test_scrub_pii_removes_links_and_name_label():  # I-5
+    out = scrub_pii("See https://github.com/aniw and linkedin.com/in/ani-wijaya. Name: Ani Wijaya")
+    assert "aniw" not in out and "ani-wijaya" not in out and "Ani Wijaya" not in out
+
+
+def test_scrub_pii_does_not_join_years_across_lines():  # I-5
+    text = "Worked 2019\n2020 2021\n"
+    assert scrub_pii(text) == text

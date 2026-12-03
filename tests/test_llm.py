@@ -93,3 +93,30 @@ def test_langchain_llm_reads_usage_tokens():
     raw = SimpleNamespace(usage_metadata={"total_tokens": 321})
     res = LangChainLLM("m", _StubChat({"raw": raw, "parsed": parsed, "parsing_error": None})).ask("s", "u", Final)
     assert (res.parsed, res.tokens) == (parsed, 321)
+
+
+def test_cached_llm_fresh_skips_read_but_writes(tmp_path):  # I-1
+    inner = FakeLLM([DONE, {"score": None, "reason": "timeout"}])
+    llm = CachedLLM(inner, tmp_path)
+    llm.ask("s", "u", Final)
+    assert llm.ask("s", "u", Final, fresh=True).parsed.reason == StopReason.timeout
+    assert llm.ask("s", "u", Final).parsed.reason == StopReason.timeout
+
+
+def test_cached_llm_corrupt_entry_is_a_miss(tmp_path):  # M-1
+    inner = FakeLLM([DONE, DONE])
+    llm = CachedLLM(inner, tmp_path)
+    llm.ask("s", "u", Final)
+    for p in tmp_path.glob("*.json"):
+        p.write_text("{trunc")
+    assert llm.ask("s", "u", Final).parsed.reason == StopReason.parse_failed
+    assert len(inner.calls) == 2
+
+
+def test_langchain_llm_transient_errors_retry_later():  # I-6
+    from cv_screen.llm import LangChainLLM, RetryLater
+
+    for msg in ("503 UNAVAILABLE model overloaded", "Request timed out", "Connection reset by peer"):
+        with pytest.raises(RetryLater):
+            LangChainLLM("m", _StubChat(RuntimeError(msg))).ask("s", "u", Final)
+    assert issubclass(QuotaExhausted, RetryLater)

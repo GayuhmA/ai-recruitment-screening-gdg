@@ -50,3 +50,30 @@ def test_quota_mid_run_leaves_no_trace_for_that_cv(root):
 def test_unknown_scorer_rejected(root):
     with pytest.raises(ValueError):
         run_eval(root, load_job(root, "demo"), [], CRIT, FakeLLM([]), ["magic"])
+
+
+def test_changed_model_rescores_old_traces(root):  # I-3
+    job, cvs = load_job(root, "demo"), load_cvs(root, "public")
+    run_eval(root, job, cvs, CRIT, FakeLLM([OK, OK, OK], model="a"), ["baseline"])
+    second = FakeLLM([OK, OK, OK], model="b")
+    traces = run_eval(root, job, cvs, CRIT, second, ["baseline"])
+    assert len(second.calls) == 3
+    assert {t.model for t in traces} == {"b"}
+
+
+def test_changed_criteria_rescores_old_traces(root):  # I-3
+    job, cvs = load_job(root, "demo"), load_cvs(root, "public")
+    run_eval(root, job, cvs, CRIT, FakeLLM([OK, OK, OK]), ["baseline"])
+    other = CRIT.model_copy(update={"items": [c.model_copy(update={"evidence_hint": "new"}) for c in CRIT.items]})
+    second = FakeLLM([OK, OK, OK])
+    run_eval(root, job, cvs, other, second, ["baseline"])
+    assert len(second.calls) == 3
+
+
+def test_corrupt_trace_is_rescored(root):  # M-1
+    job, cvs = load_job(root, "demo"), load_cvs(root, "public")
+    first = run_eval(root, job, cvs[:1], CRIT, FakeLLM([OK]), ["baseline"])
+    trace_path(root, first[0]).write_text("{trunc")
+    again = FakeLLM([OK])
+    run_eval(root, job, cvs[:1], CRIT, again, ["baseline"])
+    assert len(again.calls) == 1
