@@ -1,0 +1,42 @@
+# Render Blueprint: the API (with its BullMQ worker, same process) on Render's free plan.
+# Postgres = Neon, Redis = Upstash, CV files = Cloudflare R2. Step-by-step: RENDER_DEPLOY.md.
+# Values marked sync: false are secrets: Render asks for them when the Blueprint is created.
+services:
+  - type: web
+    name: ai-recruitment-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - apps/api/**
+        - Dockerfile
+        - package.json
+        - package-lock.json
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: S3_BUCKET
+        value: cv-docs
+      - key: S3_REGION
+        value: auto
+      - key: S3_FORCE_PATH_STYLE
+        value: "true"
+      - key: DATABASE_URL # Neon, direct (non-pooled) connection string
+        sync: false
+      - key: REDIS_URL # Upstash, rediss://default:<password>@<host>.upstash.io:6379
+        sync: false
+      - key: S3_ENDPOINT # https://<account-id>.r2.cloudflarestorage.com
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
