@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from cv_screen import cli
-from cv_screen.llm import FakeLLM, QuotaExhausted
+from cv_screen.llm import FakeLLM, QuotaExhausted, RoutedFakeLLM
 
 FIXTURES = Path(__file__).parent / "fixtures"
 CRITERIA = {"items": [{"id": c, "name": c, "weight": 1, "evidence_hint": "h"} for c in ("python", "sql", "git")]}
@@ -56,3 +56,25 @@ def test_plan_with_invalid_model_output_exits_1(root, monkeypatch, capsys):  # I
     monkeypatch.setattr(cli, "make_llm", lambda: FakeLLM([{"items": []}]))
     assert cli.main(["plan", "--job", "demo"]) == 1
     assert "--force" in capsys.readouterr().err
+
+
+PARSED = {"experience": [], "skills": [], "education": [], "links": []}
+
+
+def cli_route(system, user, schema):
+    """Score 1 without quotes always passes the verifier, so the fixture CVs' text does not matter."""
+    if schema.__name__ == "PlannerOutput":
+        return CRITERIA
+    if schema.__name__ == "BaselineOutput":
+        return OK
+    if schema.__name__ == "CriterionScore":
+        return {"criterion_id": user.split("\n")[0].removeprefix("CRITERION "), "score": 1, "evidence": [],
+                "reasoning": "r"}
+    return {"ParsedCV": PARSED, "JudgeVerdict": {"accept": True}}[schema.__name__]
+
+
+def test_eval_with_both_scorers_writes_paired_comparison(root, monkeypatch):
+    monkeypatch.setattr(cli, "make_llm", lambda: RoutedFakeLLM(cli_route))
+    assert cli.main(["eval", "--job", "demo", "--scorer", "baseline", "--scorer", "multi_agent"]) == 0
+    text = next(p for p in (root / "results").iterdir() if p.name != "runs").joinpath("scorecard.md").read_text()
+    assert "**multi_agent**" in text and "**baseline**" in text

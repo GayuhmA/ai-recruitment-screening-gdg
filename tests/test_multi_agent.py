@@ -1,0 +1,49 @@
+from cv_screen.llm import Budget, RoutedFakeLLM
+from cv_screen.models import CV, Criteria, Criterion, JobDesc, StopReason
+from cv_screen.multi_agent import score_multi_agent
+
+JOB = JobDesc(job_id="demo", title="Backend Intern", text="Python, SQL, Git")
+CRIT = Criteria(job_id="demo", items=[
+    Criterion(id="python", name="Python", weight=0.5, evidence_hint="h"),
+    Criterion(id="sql", name="SQL", weight=0.3, evidence_hint="h"),
+    Criterion(id="git", name="Git", weight=0.2, evidence_hint="h"),
+])
+CVX = CV(cv_id="cv1", split="public", text="Python FastAPI, PostgreSQL, Git")
+PARSED = {"experience": [], "skills": ["Python"], "education": [], "links": []}
+QUOTE = {"python": "Python FastAPI", "sql": "PostgreSQL", "git": "Git"}
+
+
+def route(scores, judge=lambda n: {"accept": True}):
+    """scores: criterion -> int or callable(attempt) -> dict; judge: call number -> verdict."""
+    n = {"judge": 0}
+
+    def r(system, user, schema):
+        if schema.__name__ == "ParsedCV":
+            return PARSED
+        if schema.__name__ == "JudgeVerdict":
+            n["judge"] += 1
+            return judge(n["judge"])
+        cid = user.split("\n")[0].removeprefix("CRITERION ")
+        attempt = int(user.split("\n")[1].removeprefix("ATTEMPT "))
+        v = scores[cid]
+        return v(attempt) if callable(v) else {"criterion_id": cid, "score": v, "evidence": [QUOTE[cid]],
+                                               "reasoning": "r"}
+    return r
+
+
+def run(llm, cv=CVX, budget=None, **kw):
+    return score_multi_agent(JOB, cv, CRIT, llm, budget or Budget(10**6, 600), "run1", **kw)
+
+
+def stopped(t):
+    return {e.worker: e.reason for e in t.events if e.status == "stopped"}
+
+
+def test_completed_uses_weighted_score_and_one_stop_per_worker():
+    t = run(RoutedFakeLLM(route({"python": 4, "sql": 3, "git": 5})))
+    assert (t.final.score, t.final.reason, t.scorer) == (3.9, StopReason.completed, "multi_agent")
+    assert stopped(t) == {w: StopReason.completed for w in
+                          ["parser", "scorer:python", "scorer:sql", "scorer:git", "verifier", "judge"]}
+    assert [e.status for e in t.events].count("stopped") == 6
+    assert [s.criterion_id for s in t.criteria_scores] == ["python", "sql", "git"]
+    assert all(e.t >= 0 for e in t.events)

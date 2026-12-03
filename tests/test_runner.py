@@ -1,3 +1,4 @@
+import inspect
 import shutil
 from pathlib import Path
 
@@ -6,7 +7,7 @@ import pytest
 from cv_screen.data import load_cvs, load_job
 from cv_screen.llm import FakeLLM, QuotaExhausted
 from cv_screen.models import Criteria, Criterion
-from cv_screen.runner import load_traces, run_eval, trace_path
+from cv_screen.runner import SCORERS, fingerprint, load_traces, run_eval, trace_path
 
 FIXTURES = Path(__file__).parent / "fixtures"
 CRIT = Criteria(job_id="demo", items=[
@@ -77,3 +78,13 @@ def test_corrupt_trace_is_rescored(root):  # M-1
     again = FakeLLM([OK])
     run_eval(root, job, cvs[:1], CRIT, again, ["baseline"])
     assert len(again.calls) == 1
+
+
+def test_multi_agent_registered_with_its_own_fingerprint():
+    assert "multi_agent" in SCORERS
+    assert fingerprint("m", "multi_agent", CRIT) != fingerprint("m", "baseline", CRIT)
+
+
+def test_run_eval_defaults_leave_room_for_rate_limited_multi_agent():
+    d = inspect.signature(run_eval).parameters
+    assert (d["max_tokens"].default, d["max_seconds"].default) == (60_000, 600)

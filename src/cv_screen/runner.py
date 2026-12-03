@@ -5,11 +5,14 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from cv_screen import baseline
+from cv_screen import baseline, multi_agent
 from cv_screen.llm import Budget, StructuredLLM, write_atomic
 from cv_screen.models import CV, Criteria, JobDesc, Trace
 
-SCORERS = {"baseline": (baseline.score_baseline, baseline.PROMPT)}
+SCORERS = {
+    "baseline": (baseline.score_baseline, baseline.PROMPT),
+    "multi_agent": (multi_agent.score_multi_agent, multi_agent.PROMPT),
+}
 
 
 def fingerprint(model: str, scorer: str, criteria: Criteria) -> str:
@@ -38,7 +41,7 @@ def load_traces(root: Path) -> list[Trace]:
 
 
 def run_eval(root: Path, job: JobDesc, cvs: list[CV], criteria: Criteria, llm: StructuredLLM, scorers: list[str],
-             max_tokens: int = 20_000, max_seconds: float = 120) -> list[Trace]:
+             max_tokens: int = 60_000, max_seconds: float = 600) -> list[Trace]:
     """Score every (scorer, CV) once; matching traces are reused, so an interrupted run resumes.
 
     A trace from another model, prompt or criteria set is re-scored, so one scorecard never mixes setups.
