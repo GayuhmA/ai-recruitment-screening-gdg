@@ -1,0 +1,23 @@
+Position: Database Engineer
+
+About:
+Experienced in:
+Relational, Staging, DWH design;
+Creating stored procedures, views, functions;
+ETL engineering (transform, check, validate data); 
+Create SSIS packages for populate DWH with valid data; 
+Create reports in Power BI and Tableau;
+Database migration from MSSQL to MySQL;
+
+CV:
+Experienced in:
+Relational, Staging, DWH design;
+Creating stored procedures, views, functions;
+ETL engineering (transform, check, validate data); 
+Create SSIS packages for populate DWH with valid data; 
+Create reports in Power BI and Tableau;
+Database migration from MSSQL to MySQL;
+
+Experience years: 1.5
+
+Primary keyword: SQL

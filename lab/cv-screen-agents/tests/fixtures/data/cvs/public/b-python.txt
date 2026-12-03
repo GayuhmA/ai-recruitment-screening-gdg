@@ -1,0 +1,1 @@
+Junior Python developer. Built a FastAPI service with PostgreSQL.

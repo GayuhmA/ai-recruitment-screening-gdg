@@ -1,0 +1,29 @@
+Position: Python Developer
+
+About:
+Self development in Kyiv Polytechnic Institute (labs, own projects), top place at USGH hackathon, freelance (parsing pages, selenium tools).
+
+Worked remote (2019-2020) at small start up as python backend developer (Flask, SQL, JS, CSS, HTML). I was developing dashboards, api, telegram bots. Performed tasks such as fixed php pages, write cron scripts)
+
+Since august 2020 have been working as Python developer in test (position include developer and automation QA roles). First 2 months worked in Malevich team (writing asynchronous tests for hub os) and moved to mobile QA automation team (developing custom framework for testing mobile ui, creating jenkins pipelines for run tests, support app buildings pipelines, modifying mock servers for manual and automation testing).
+
+Looking for:
+- Improve python skills
+- Get experience in backend development
+- Reach new goals
+- Balance of routine work and interesting tasks/challenges
+
+CV:
+Self development in Kyiv Polytechnic Institute (labs, own projects), top place at USGH hackathon, freelance (parsing pages, selenium tools).
+
+Worked remote (2019-2020) at small start up as python backend developer (Flask, SQL, JS, CSS, HTML). I was developing dashboards, api, telegram bots. Performed tasks such as fixed php pages, write cron scripts)
+
+Since august 2020 have been working as Python developer in test (position include developer and automation QA roles). First 2 months worked in Malevich team (writing asynchronous tests for hub os) and moved to mobile QA automation team (developing custom framework for testing mobile ui, creating jenkins pipelines for run tests, support app buildings pipelines, modifying mock servers for manual and automation testing).
+- Improve python skills
+- Get experience in backend development
+- Reach new goals
+- Balance of routine work and interesting tasks/challenges
+
+Experience years: 2.0
+
+Primary keyword: Python

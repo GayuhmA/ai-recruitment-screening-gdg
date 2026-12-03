@@ -1,0 +1,17 @@
+Position: Front-end developer
+
+Highlights:
+Layout of adaptive and cross-browser sites of various complexity, as well as multi-page sites using HTML5, CSS3, jQuery and Javascript.
+Technologies: HTML5,HTML, CSS3, Sass/Scss, JavaScript/JQuery/TypeScript, Git, PixelPerfect, Prettier, Pug, Parcel, NPM/Yarn, Figma/Photoshop, Lottie-animation
+
+About:
+I'm an enthusiastic  Frontend Developer  seeking an entry-level position with Company to use my skills in coding , troubleshooting complex problems, and assisting in the timely completion of projects.
+
+CV:
+Layout of adaptive and cross-browser sites of various complexity, as well as multi-page sites using HTML5, CSS3, jQuery and Javascript.
+Technologies: HTML5,HTML, CSS3, Sass/Scss, JavaScript/JQuery/TypeScript, Git, PixelPerfect, Prettier, Pug, Parcel, NPM/Yarn, Figma/Photoshop, Lottie-animation
+I'm an enthusiastic  Frontend Developer  seeking an entry-level position with Company to use my skills in coding , troubleshooting complex problems, and assisting in the timely completion of projects.
+
+Experience years: 0.0
+
+Primary keyword: JavaScript

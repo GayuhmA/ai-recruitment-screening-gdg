@@ -1,0 +1,13 @@
+Position: Unity3D Developer
+
+About:
+I was working on wpf project. It`s was a solution for building security. My job was creating desktop application which can show/controls all physical devices in different buildings. Worked in this project 4 years.
+Also have 2 projects on Unity. It`s small games (prototypes) but in this projects i working with ECS, Zenject, UI, and other technologies and patterns
+
+CV:
+I was working on wpf project. It`s was a solution for building security. My job was creating desktop application which can show/controls all physical devices in different buildings. Worked in this project 4 years.
+Also have 2 projects on Unity. It`s small games (prototypes) but in this projects i working with ECS, Zenject, UI, and other technologies and patterns
+
+Experience years: 0.0
+
+Primary keyword: .NET

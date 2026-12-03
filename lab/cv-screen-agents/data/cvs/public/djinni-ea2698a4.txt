@@ -1,0 +1,65 @@
+Position: Front-end developer (React)
+
+About:
+Dates: July 2022...
+Job title: Mentor (React)
+Company: GO-IT, Kyiv
+Tech stack: React, JS, HTML, CSS
+Description: Help students with homework, implemented practical tasks
+
+Dates: July 2022 - Dec 2022
+Job title: Front-end developer (React (SharePoint Framework))
+Company: Softlist, Kyiv
+Tech stack: React, SharePoint Framework, JS,  REST API
+Description: Сreation of forms for document circulation using React with Sharepoint Framework
+
+Dates: 2020 - 2022
+Job title: Viber/telegram bots and business logic developer
+Company: Apteka 9-1-1, Kyiv
+Tech stack: JS, REST API, GraphQL
+Description: Work with a large amount of data using REST API, GraphQL, creating logic for data processing, сreating the front-end part of the bots using JS
+
+Dates: Feb 2020 - Sep 2020
+Job title: Front-end developer (React, Redux)
+Company: Front-end courses, Kyiv
+Tech stack: React, Redux, JS, SCSS
+Description: Work on a commercial project on courses (development of a fitness platform)
+
+Dates: 2017 - 2019
+Job title: System administrator, Content Manager
+Company: caseshop.com.ua, Khmelnytskiy
+Tech stack: Adobe Photoshop, SEO, CRM, Excel
+
+CV:
+Dates: July 2022...
+Job title: Mentor (React)
+Company: GO-IT, Kyiv
+Tech stack: React, JS, HTML, CSS
+Description: Help students with homework, implemented practical tasks
+
+Dates: July 2022 - Dec 2022
+Job title: Front-end developer (React (SharePoint Framework))
+Company: Softlist, Kyiv
+Tech stack: React, SharePoint Framework, JS,  REST API
+Description: Сreation of forms for document circulation using React with Sharepoint Framework
+
+Dates: 2020 - 2022
+Job title: Viber/telegram bots and business logic developer
+Company: Apteka 9-1-1, Kyiv
+Tech stack: JS, REST API, GraphQL
+Description: Work with a large amount of data using REST API, GraphQL, creating logic for data processing, сreating the front-end part of the bots using JS
+
+Dates: Feb 2020 - Sep 2020
+Job title: Front-end developer (React, Redux)
+Company: Front-end courses, Kyiv
+Tech stack: React, Redux, JS, SCSS
+Description: Work on a commercial project on courses (development of a fitness platform)
+
+Dates: 2017 - 2019
+Job title: System administrator, Content Manager
+Company: caseshop.com.ua, Khmelnytskiy
+Tech stack: Adobe Photoshop, SEO, CRM, Excel
+
+Experience years: 2.0
+
+Primary keyword: JavaScript

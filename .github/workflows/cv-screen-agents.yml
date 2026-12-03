@@ -1,0 +1,20 @@
+name: cv-screen-agents
+on:
+  push:
+    paths: ["lab/cv-screen-agents/**", ".github/workflows/cv-screen-agents.yml"]
+  pull_request:
+    paths: ["lab/cv-screen-agents/**", ".github/workflows/cv-screen-agents.yml"]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lab/cv-screen-agents
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          working-directory: lab/cv-screen-agents
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run pytest

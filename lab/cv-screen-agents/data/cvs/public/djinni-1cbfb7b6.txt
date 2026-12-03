@@ -1,0 +1,109 @@
+Position: DevOps
+
+Highlights:
+Developed and designed web applications and web sites.
+Developed new features based on the functional specifications.
+
+About:
+Projects:
+
+Password checker app - App checks if given passwords were leaked
+Python app for password checking
+Tech:
+    1. Python
+    2. requests library
+    3 . API
+---------
+
+App - for create, managed and delete banking cards
+Develop a simple banking system with database
+
+Tech:
+    1. Python
+    2. sql library
+    3. OOP
+    4. Luhn algorithm
+----------
+Game - Rock-Paper-Scissors
+
+Rock, paper, scissors is a well-known hand game. Each one of two players simultaneously forms one of three shapes with their hands, and then, depending on the chosen shapes, the winner is determined: rock beats scissors, paper wins over rock, scissors beat paper. The game is widely used to make a fair decision between equal options
+
+Tech:
+    1. Python
+    2. random lib
+    3. Two levels of game implementation
+----
+Django App - Movies in theaters
+Parsing opening this week movies in the theatres from imdb 
+Tech:    
+    1. Python
+    2. Django
+    3. requests
+    4. beautifulsoup4
+    5. gunicorn
+    6 .NGINX
+
+----------
+Django App - TweetMe-2
+Twitter-like app in Django, Bootstrap, Javascript, & React.js
+Tech:
+    1 .Python
+    2. Django 2.2
+    3 .React.js
+
+Looking for:
+Looking for challenging
+
+CV:
+Developed and designed web applications and web sites.
+Developed new features based on the functional specifications.
+Projects:
+
+Password checker app - App checks if given passwords were leaked
+Python app for password checking
+Tech:
+    1. Python
+    2. requests library
+    3 . API
+---------
+
+App - for create, managed and delete banking cards
+Develop a simple banking system with database
+
+Tech:
+    1. Python
+    2. sql library
+    3. OOP
+    4. Luhn algorithm
+----------
+Game - Rock-Paper-Scissors
+
+Rock, paper, scissors is a well-known hand game. Each one of two players simultaneously forms one of three shapes with their hands, and then, depending on the chosen shapes, the winner is determined: rock beats scissors, paper wins over rock, scissors beat paper. The game is widely used to make a fair decision between equal options
+
+Tech:
+    1. Python
+    2. random lib
+    3. Two levels of game implementation
+----
+Django App - Movies in theaters
+Parsing opening this week movies in the theatres from imdb 
+Tech:    
+    1. Python
+    2. Django
+    3. requests
+    4. beautifulsoup4
+    5. gunicorn
+    6 .NGINX
+
+----------
+Django App - TweetMe-2
+Twitter-like app in Django, Bootstrap, Javascript, & React.js
+Tech:
+    1 .Python
+    2. Django 2.2
+    3 .React.js
+Looking for challenging
+
+Experience years: 2.0
+
+Primary keyword: Python

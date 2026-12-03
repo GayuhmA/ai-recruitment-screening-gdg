@@ -1,0 +1,65 @@
+Position: Product/Data Analyst
+
+Highlights:
+Marketing Analyst:
+I built a reporting system for the Coffee SBU in the e-commerce domain from scratch. On the first day of launch, it was used by more than 30 senior employees.
+
+About:
+Professional skills:
+- Data analysis: cohort analysis, funnel analysis, factor analysis, modeling and forecasting;
+- Excel: Power Query, Pivot Tables.
+- SQL: DML, window functions, CTE,nested queries;
+- A/B testing(frequentist approach and bootstrapping);
+- Tableu & Power BI;
+- Python for data science: pandas, numpy, matplotlib, seaborn, scikit learn;
+
+Marketing Analyst. Responsibilities:
+- BI analysis of e-commerce Coffee SBU sales for the European region; 
+- Data visualization and dashboard creation using Power BI;
+- Data standartization and harmonization;
+- Web-scraping using Python.
+
+As a Data Analyst for cryptocurrency trading project:
+- Built a model for crypto-trading project in Excel, that enabled stakeholders to observe and analyze both personal trader performance and the project overall.
+
+On the last project in Genesis IT School was responsible for:
+- multiple market researches;
+- calculating a monetization model for marketplace;
+- calculating the Unit economy and PnL statement;
+- creating the financial model.
+
+As a side projects:
+- Created a model for predicting CLV based on RFM analysis using python.
+
+CV:
+Marketing Analyst:
+I built a reporting system for the Coffee SBU in the e-commerce domain from scratch. On the first day of launch, it was used by more than 30 senior employees.
+Professional skills:
+- Data analysis: cohort analysis, funnel analysis, factor analysis, modeling and forecasting;
+- Excel: Power Query, Pivot Tables.
+- SQL: DML, window functions, CTE,nested queries;
+- A/B testing(frequentist approach and bootstrapping);
+- Tableu & Power BI;
+- Python for data science: pandas, numpy, matplotlib, seaborn, scikit learn;
+
+Marketing Analyst. Responsibilities:
+- BI analysis of e-commerce Coffee SBU sales for the European region; 
+- Data visualization and dashboard creation using Power BI;
+- Data standartization and harmonization;
+- Web-scraping using Python.
+
+As a Data Analyst for cryptocurrency trading project:
+- Built a model for crypto-trading project in Excel, that enabled stakeholders to observe and analyze both personal trader performance and the project overall.
+
+On the last project in Genesis IT School was responsible for:
+- multiple market researches;
+- calculating a monetization model for marketplace;
+- calculating the Unit economy and PnL statement;
+- creating the financial model.
+
+As a side projects:
+- Created a model for predicting CLV based on RFM analysis using python.
+
+Experience years: 1.0
+
+Primary keyword: Data Analyst

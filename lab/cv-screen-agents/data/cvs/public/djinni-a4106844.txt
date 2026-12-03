@@ -1,0 +1,17 @@
+Position: Automation QA Engineer
+
+About:
+-writing test cases and test scripts on POSTMAN.
+-writing test cases and test scripts of web applications using Selenium and the Pytest(Unitest) library.
+-writing REST API testing using the requests library
+-used GIT while writing test cases and test scripts
+
+CV:
+-writing test cases and test scripts on POSTMAN.
+-writing test cases and test scripts of web applications using Selenium and the Pytest(Unitest) library.
+-writing REST API testing using the requests library
+-used GIT while writing test cases and test scripts
+
+Experience years: 0.5
+
+Primary keyword: Python

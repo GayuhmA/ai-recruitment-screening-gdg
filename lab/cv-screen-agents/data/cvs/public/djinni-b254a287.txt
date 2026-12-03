@@ -1,0 +1,33 @@
+Position: Front-end developer
+
+About:
+A highly motivated and responsible person is looking for a software developer position in Front-end Web Development. I have good knowledge in key FE technologies: HTML5, CSS3, JavaScript. Well familiar with React framework. I’m a quick learner. I’m seeking a position where I can utilize and evolve my developer skills. I am ready to solve problems quickly and move forward.
+
+Frontend Developer, AMSG
+DEC 2019 - SEPTEMBER 2020
+
+Project: Billboards (billboards.com.ua):
+Project was created on PHP + JavaScript(Jquery). I used google map API. My responsibility was to create the entire front in accordance with the layout and technical specification.
+
+Project: Gaasch studio (gaasch-studio.lu):
+My responsibility was to create the entire front in accordance with the layout and technical specification. This Website is written in React using React Context as state and Typescript for strong data typing.
+
+Looking for:
+Most of all, I want to have the ability to developed as a specialist. I am looking for new knowledges in order to contribute to your company. It will be great to have experience in up-to-date technologies. Also, will be very cool to work and develop in team with friendly atmosphere and people with different interest.
+
+CV:
+A highly motivated and responsible person is looking for a software developer position in Front-end Web Development. I have good knowledge in key FE technologies: HTML5, CSS3, JavaScript. Well familiar with React framework. I’m a quick learner. I’m seeking a position where I can utilize and evolve my developer skills. I am ready to solve problems quickly and move forward.
+
+Frontend Developer, AMSG
+DEC 2019 - SEPTEMBER 2020
+
+Project: Billboards (billboards.com.ua):
+Project was created on PHP + JavaScript(Jquery). I used google map API. My responsibility was to create the entire front in accordance with the layout and technical specification.
+
+Project: Gaasch studio (gaasch-studio.lu):
+My responsibility was to create the entire front in accordance with the layout and technical specification. This Website is written in React using React Context as state and Typescript for strong data typing.
+Most of all, I want to have the ability to developed as a specialist. I am looking for new knowledges in order to contribute to your company. It will be great to have experience in up-to-date technologies. Also, will be very cool to work and develop in team with friendly atmosphere and people with different interest.
+
+Experience years: 1.0
+
+Primary keyword: JavaScript
