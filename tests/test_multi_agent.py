@@ -47,3 +47,9 @@ def test_completed_uses_weighted_score_and_one_stop_per_worker():
     assert [e.status for e in t.events].count("stopped") == 6
     assert [s.criterion_id for s in t.criteria_scores] == ["python", "sql", "git"]
     assert all(e.t >= 0 for e in t.events)
+
+
+def test_event_tokens_sum_to_the_calls_made():
+    llm = RoutedFakeLLM(route({"python": 4, "sql": 3, "git": 5}), tokens=100)
+    t = run(llm)
+    assert sum(e.tokens or 0 for e in t.events) == 100 * len(llm.calls)  # report.py sums every event's tokens

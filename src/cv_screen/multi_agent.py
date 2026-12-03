@@ -86,7 +86,7 @@ def score_multi_agent(job: JobDesc, cv: CV, criteria: Criteria, llm: StructuredL
         user = _scorer_prompt(job, cv, criteria, cid, arg["attempt"], arg["feedback"], arg["parsed"])
         res = llm.ask(SCORER_PROMPT, user, CriterionScore)
         budget.add(res.tokens)
-        event = TraceEvent(t=now(), node="scorer", worker=worker, status="scored", tokens=res.tokens)
+        event = TraceEvent(t=now(), node="scorer", worker=worker, status="scored")
         return {"scores": {cid: res.parsed}, "tokens": [(worker, res.tokens)], "ran": [worker], "events": [event]}
 
     def verifier(state: _State) -> dict:
@@ -107,8 +107,9 @@ def score_multi_agent(job: JobDesc, cv: CV, criteria: Criteria, llm: StructuredL
         for worker, n in state.get("tokens", []):
             tokens[worker] = tokens.get(worker, 0) + n
         t = now()
-        stops = [failed.get(w) or TraceEvent(t=t, node=w.split(":")[0], worker=w, status="stopped",
-                                             reason=StopReason.completed, tokens=tokens.get(w))
+        # Tokens live on the "stopped" events only (worker totals): report.py sums every event's tokens.
+        stops = [(failed.get(w) or TraceEvent(t=t, node=w.split(":")[0], worker=w, status="stopped",
+                                              reason=StopReason.completed)).model_copy(update={"tokens": tokens.get(w)})
                  for w in dict.fromkeys(state.get("ran", []))]
         return {"final_events": stops}
 
