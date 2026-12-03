@@ -13,7 +13,7 @@ from langgraph.types import Send
 from pydantic import BaseModel
 
 from cv_screen.baseline import weighted_score
-from cv_screen.llm import Budget, StructuredLLM
+from cv_screen.llm import Budget, LLMCallError, LLMParseError, LLMResult, StructuredLLM
 from cv_screen.models import CV, Criteria, CriterionScore, Final, JobDesc, StopReason, Trace, TraceEvent
 from cv_screen.verifier import check
 
@@ -78,20 +78,46 @@ def score_multi_agent(job: JobDesc, cv: CV, criteria: Criteria, llm: StructuredL
     def now() -> float:
         return round(budget.elapsed(), 3)
 
-    def parser(state: _State) -> dict:
-        res = llm.ask(PARSER_PROMPT, cv.text, ParsedCV)
+    def stop(worker: str, reason: StopReason, detail: str | None = None) -> TraceEvent:
+        return TraceEvent(t=now(), node=worker.split(":")[0], worker=worker, status="stopped", reason=reason,
+                          detail=detail)
+
+    def ask[R: BaseModel](worker: str, system: str, user: str, schema: type[R]) -> LLMResult[R] | TraceEvent:
+        """The LLM's answer, or the worker's "stopped" event. Limits are checked before the call (spec §4.2)."""
+        if (over := budget.check()) is not None:
+            return stop(worker, over)
+        try:
+            res = llm.ask(system, user, schema)
+        except LLMParseError as e:
+            return stop(worker, StopReason.parse_failed, str(e)[:500])
+        except LLMCallError as e:
+            return stop(worker, StopReason.tool_error, str(e)[:500])
         budget.add(res.tokens)
+        return res
+
+    def parser(state: _State) -> dict:
+        if not cv.text.strip():
+            return {"ran": ["parser"], "failures": [stop("parser", StopReason.parse_failed, "empty CV text")]}
+        res = ask("parser", PARSER_PROMPT, cv.text, ParsedCV)
+        if isinstance(res, TraceEvent):
+            return {"ran": ["parser"], "failures": [res]}
         return {"parsed": res.parsed, "tokens": [("parser", res.tokens)], "ran": ["parser"]}
 
-    def fan_out(state: _State) -> list[Send]:
+    def fan_out(state: _State) -> str | list[Send]:
+        if state.get("failures"):
+            return "finish"
         return [Send("scorer", {"criterion_id": cid, "attempt": 1, "feedback": None, "parsed": state["parsed"]})
                 for cid in ids]
 
     def scorer(arg: dict) -> dict:
         cid, worker = arg["criterion_id"], f"scorer:{arg['criterion_id']}"
         user = _scorer_prompt(job, cv, criteria, cid, arg["attempt"], arg["feedback"], arg["parsed"])
-        res = llm.ask(SCORER_PROMPT, user, CriterionScore)
-        budget.add(res.tokens)
+        res = ask(worker, SCORER_PROMPT, user, CriterionScore)
+        if isinstance(res, TraceEvent):
+            return {"ran": [worker], "failures": [res]}
+        if res.parsed.criterion_id != cid:
+            return {"ran": [worker], "tokens": [(worker, res.tokens)],
+                    "failures": [stop(worker, StopReason.parse_failed, f"scored {res.parsed.criterion_id!r}")]}
         event = TraceEvent(t=now(), node="scorer", worker=worker, status="scored",
                            retry=arg["attempt"] - 1 or None)
         return {"scores": {cid: res.parsed}, "attempts": {cid: arg["attempt"]}, "tokens": [(worker, res.tokens)],
@@ -111,6 +137,8 @@ def score_multi_agent(job: JobDesc, cv: CV, criteria: Criteria, llm: StructuredL
         return {key: counts, "events": events, "failures": failures, "retry": [] if over else feedback}
 
     def verifier(state: _State) -> dict:
+        if state.get("failures"):  # a scorer stopped: nothing complete to verify
+            return {}
         feedback = [(cid, fb) for cid in ids if (fb := check(state["scores"][cid], cv.text)) is not None]
         return {**send_back("verifier", StopReason.invalid_evidence, "evidence_retries", state, feedback),
                 "ran": ["verifier"]}
@@ -118,8 +146,9 @@ def score_multi_agent(job: JobDesc, cv: CV, criteria: Criteria, llm: StructuredL
     def judge(state: _State) -> dict:
         scores = "\n".join(state["scores"][cid].model_dump_json() for cid in ids)
         crit = "\n".join(f"- {c.id}: {c.name} (evidence: {c.evidence_hint})" for c in criteria.items)
-        res = llm.ask(JUDGE_PROMPT, f"JOB\n{job.text}\n\nCRITERIA\n{crit}\n\nSCORES\n{scores}", JudgeVerdict)
-        budget.add(res.tokens)
+        res = ask("judge", JUDGE_PROMPT, f"JOB\n{job.text}\n\nCRITERIA\n{crit}\n\nSCORES\n{scores}", JudgeVerdict)
+        if isinstance(res, TraceEvent):
+            return {"ran": ["judge"], "failures": [res]}
         v = res.parsed
         unknown = [r.criterion_id for r in v.rejections if r.criterion_id not in ids]
         details = {"judge": f"ignored rejections for unknown criteria: {unknown}"} if unknown else {}
@@ -156,7 +185,7 @@ def score_multi_agent(job: JobDesc, cv: CV, criteria: Criteria, llm: StructuredL
                      ("finish", finish)]:
         g.add_node(name, fn)
     g.add_edge(START, "parser")
-    g.add_conditional_edges("parser", fan_out, ["scorer"])
+    g.add_conditional_edges("parser", fan_out, ["scorer", "finish"])
     g.add_edge("scorer", "verifier")
     g.add_conditional_edges("verifier", then("judge"), ["scorer", "judge", "finish"])
     g.add_conditional_edges("judge", then("finish"), ["scorer", "finish"])

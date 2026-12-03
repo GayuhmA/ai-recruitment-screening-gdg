@@ -1,4 +1,8 @@
-from cv_screen.llm import Budget, RoutedFakeLLM
+import itertools
+
+import pytest
+
+from cv_screen.llm import Budget, LLMCallError, QuotaExhausted, RoutedFakeLLM
 from cv_screen.models import CV, Criteria, Criterion, JobDesc, StopReason
 from cv_screen.multi_agent import MAX_RETRIES, score_multi_agent
 
@@ -106,3 +110,53 @@ def test_step_limit_from_recursion_limit():
     t = run(RoutedFakeLLM(route({"python": 4, "sql": 3, "git": 5}, reject_git(99))), recursion_limit=4)
     assert (t.final.score, t.final.reason) == (None, StopReason.step_limit)
     assert stopped(t) == {"graph": StopReason.step_limit}
+
+
+def test_empty_cv_is_parse_failed_without_llm_call():
+    llm = RoutedFakeLLM(route({}))
+    t = run(llm, cv=CV(cv_id="e", split="public", text="  \n"))
+    assert (t.final.reason, llm.calls) == (StopReason.parse_failed, [])
+    assert stopped(t) == {"parser": StopReason.parse_failed}
+
+
+def test_parser_invalid_output_is_parse_failed():
+    t = run(RoutedFakeLLM(lambda s, u, schema: {"nope": 1}))
+    assert stopped(t) == {"parser": StopReason.parse_failed}
+
+
+def test_scorer_wrong_criterion_id_is_parse_failed():
+    def wrong(a):
+        return {"criterion_id": "docker", "score": 3, "evidence": ["Git"], "reasoning": "r"}
+    t = run(RoutedFakeLLM(route({"python": 4, "sql": 3, "git": wrong})))
+    assert (t.final.reason, stopped(t)["scorer:git"]) == (StopReason.parse_failed, StopReason.parse_failed)
+
+
+def test_provider_error_is_tool_error():
+    t = run(RoutedFakeLLM(route({"python": 4, "sql": 3, "git": lambda a: LLMCallError("500")})))
+    assert t.final.reason == StopReason.tool_error and t.final.score is None
+
+
+def test_budget_exceeded_checked_before_call():
+    llm = RoutedFakeLLM(route({"python": 4, "sql": 3, "git": 5}), tokens=500)
+    t = run(llm, budget=Budget(400, 600))
+    assert t.final.reason == StopReason.budget_exceeded
+    assert len(llm.calls) == 1  # parser ran, every later call was refused
+
+
+def test_timeout_checked_before_call():
+    ticks = itertools.chain([0, 0], itertools.repeat(1000))  # start + parser's check, then far past 60 s
+    t = run(RoutedFakeLLM(route({"python": 4, "sql": 3, "git": 5})),
+            budget=Budget(10**6, 60, clock=lambda: next(ticks)))
+    assert t.final.reason == StopReason.timeout
+
+
+def test_quota_in_parallel_branch_propagates_without_trace():
+    with pytest.raises(QuotaExhausted):
+        run(RoutedFakeLLM(route({"python": 4, "sql": lambda a: QuotaExhausted("429"), "git": 5})))
+
+
+def test_first_failure_by_time_sets_final_reason():
+    t = run(RoutedFakeLLM(route({"python": 4, "sql": bad_quote_then(99), "git": lambda a: LLMCallError("500")})))
+    first = min((e for e in t.events if e.status == "stopped" and e.reason != StopReason.completed),
+                key=lambda e: e.t)
+    assert t.final.reason == first.reason
