@@ -30,3 +30,5 @@ uv run screen report                                           # rebuild reports
 - If the free-tier quota runs out mid-run, `eval` stops, keeps finished traces and resumes on the next run.
 - One JSON trace per (job, CV, scorer) in `results/runs/` (schema `cv-trace/1`, not committed).
 - Friends' CVs go in `data/private/cvs/` (git-ignored) and are only ever reported as aggregates.
+- Optional: `data/private/cv_format.csv` (`cv_id,format`, format = `tailored`/`ats`/`creative`) adds a per-format
+  line (n, ρ, gagal) to the scorecard. It is never sent to the LLM.

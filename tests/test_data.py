@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from cv_screen.data import labels_exist, load_cvs, load_job, load_labels, scrub_pii
+from cv_screen.data import labels_exist, load_cvs, load_formats, load_job, load_labels, scrub_pii
 
 ROOT = Path(__file__).parent / "fixtures"
 
@@ -92,3 +92,14 @@ def test_scrub_pii_removes_links_and_name_label():  # I-5
 def test_scrub_pii_does_not_join_years_across_lines():  # I-5
     text = "Worked 2019\n2020 2021\n"
     assert scrub_pii(text) == text
+
+
+def test_load_formats_reads_private_csv_and_rejects_unknown(tmp_path):
+    assert load_formats(tmp_path) == {}
+    path = tmp_path / "data/private/cv_format.csv"
+    path.parent.mkdir(parents=True)
+    path.write_text("cv_id,format\nani, ATS\nbudi,Creative\n")
+    assert load_formats(tmp_path) == {"ani": "ats", "budi": "creative"}
+    path.write_text("cv_id,format\nani,canva\n")
+    with pytest.raises(ValueError, match="line 2"):
+        load_formats(tmp_path)

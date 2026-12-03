@@ -12,7 +12,7 @@ def _key(t: Trace) -> str:
     return f"{t.job_id}/{t.cv_id}"
 
 
-def _section(title: str, human: dict[str, float], traces: list[Trace]) -> list[str]:
+def _section(title: str, human: dict[str, float], traces: list[Trace], formats: dict[str, str]) -> list[str]:
     """One heading; per split, per scorer, aggregate numbers only (never CV ids)."""
     scored = {_key(t) for t in traces}
     lines = [f"## {title}", "",
@@ -40,6 +40,18 @@ def _section(title: str, human: dict[str, float], traces: list[Trace]) -> list[s
                 f"- **{s}**: n = {len(ids)}, dikeluarkan: {excluded}, ρ = {fmt(rho)} (CI 95% {fmt(lo)} – {fmt(hi)}), "
                 f"top-10: {hit}/{k}, {secs:.1f} dtk/CV, {toks:.0f} token/CV, gagal: {failed:.0%}"
             )
+        # Per PDF layout (tailored/ats/creative): does a layout lose score to text extraction rather than content?
+        cv_of = {_key(t): t.cv_id for t in in_split}
+        for kind in sorted({formats[t.cv_id] for t in in_split if t.cv_id in formats}):
+            sub = {k: v for k, v in labelled.items() if formats.get(cv_of[k]) == kind}
+            for s in scorers:
+                ids, _ = align(sub, *scores.values())
+                mine = [t for t in in_split if t.scorer == s and formats.get(t.cv_id) == kind]
+                if not mine:
+                    continue
+                failed = sum(t.final.reason != StopReason.completed for t in mine) / len(mine)
+                lines.append(f"  - format {kind} · {s}: n = {len(ids)}, ρ = {fmt(spearman(sub, scores[s], ids))}, "
+                             f"gagal: {failed:.0%}")
         if "baseline" in scorers:
             for s in scorers[1:]:
                 ids, _ = align(labelled, scores["baseline"], scores[s])
@@ -52,14 +64,16 @@ def _section(title: str, human: dict[str, float], traces: list[Trace]) -> list[s
     return lines
 
 
-def scorecard_md(job_ids: list[str], human: dict[str, dict[str, float]], traces: list[Trace]) -> str:
+def scorecard_md(job_ids: list[str], human: dict[str, dict[str, float]], traces: list[Trace],
+                 formats: dict[str, str] | None = None) -> str:
     """Per job and pooled. Paired bootstrap 1000x, seed 0; 'better' only when the CI excludes 0."""
+    formats = formats or {}
     pooled = {f"{j}/{cv}": v for j in job_ids for cv, v in human.get(j, {}).items()}
     lines = ["# Scorecard", ""]
     for j in job_ids:
         lines += _section(j, {f"{j}/{cv}": v for cv, v in human.get(j, {}).items()},
-                          [t for t in traces if t.job_id == j])
-    lines += _section("gabungan", pooled, [t for t in traces if t.job_id in job_ids])
+                          [t for t in traces if t.job_id == j], formats)
+    lines += _section("gabungan", pooled, [t for t in traces if t.job_id in job_ids], formats)
     return "\n".join(lines)
 
 

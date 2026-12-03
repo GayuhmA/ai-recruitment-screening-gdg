@@ -33,6 +33,27 @@ def labels_paths(root: Path, job_id: str) -> list[Path]:
     return [p for p in paths if p.is_file()]
 
 
+CV_FORMATS = ("tailored", "ats", "creative")
+
+
+def load_formats(root: Path) -> dict[str, str]:
+    """cv_id -> layout of the original PDF, from the git-ignored data/private/cv_format.csv (cv_id,format).
+
+    Metadata for the report only: never sent to the LLM, so the scorer judges content, not the label.
+    """
+    path = root / "data/private/cv_format.csv"
+    if not path.is_file():
+        return {}
+    formats = {}
+    with path.open(newline="") as f:
+        for line, row in enumerate(csv.DictReader(f), start=2):
+            kind = row["format"].strip().lower()
+            if kind not in CV_FORMATS:
+                raise ValueError(f"{path.name} line {line}: format {kind!r} not one of {', '.join(CV_FORMATS)}")
+            formats[row["cv_id"].strip()] = kind
+    return formats
+
+
 def labels_exist(root: Path, job_id: str) -> bool:
     return bool(labels_paths(root, job_id))
 

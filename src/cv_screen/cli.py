@@ -5,7 +5,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from cv_screen.data import labels_exist, load_cvs, load_job, load_labels
+from cv_screen.data import labels_exist, load_cvs, load_formats, load_job, load_labels
 from cv_screen.llm import LLMParseError, RetryLater, make_llm
 from cv_screen.planner import LabelsMissing, plan_criteria
 from cv_screen.report import scorecard_md, stop_reasons_md
@@ -17,7 +17,8 @@ def _write_reports(root: Path) -> Path:
     jobs = sorted({t.job_id for t in traces if labels_exist(root, t.job_id)})
     out = root / "results" / dt.date.today().isoformat()
     out.mkdir(parents=True, exist_ok=True)
-    (out / "scorecard.md").write_text(scorecard_md(jobs, {j: load_labels(root, j) for j in jobs}, traces))
+    (out / "scorecard.md").write_text(scorecard_md(jobs, {j: load_labels(root, j) for j in jobs}, traces,
+                                                    load_formats(root)))
     (out / "stop_reasons.md").write_text(stop_reasons_md(traces))
     return out
 
