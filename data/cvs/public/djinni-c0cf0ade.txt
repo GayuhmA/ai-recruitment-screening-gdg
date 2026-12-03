@@ -1,0 +1,27 @@
+Position: Middle Angular Developer
+
+Highlights:
+For almost a year of leading FrontEnd on Angular in Fintech startup.
+
+About:
+- JS (ES6/7), Angular 1.5 / 4 (Typescript), Redux. Experience of developing a scalable FrontEnd architecture. Currently leading a FrontEnd team at Fintech startup.  
+- WebPack, Grunt.
+- Deep knowledge of HTML engineering. Understanding of HTML/CSS methodologies, rich experience with CSS preprocessors. 
+- OOP, design patterns.
+- Basic knowledge of Python, Flask Restful, C++, MongoDB, SQL, JQ, PHP.
+
+Looking for:
+Currently interesting in Angular 4 position. Preferably Typescript / Webpack.
+
+CV:
+For almost a year of leading FrontEnd on Angular in Fintech startup.
+- JS (ES6/7), Angular 1.5 / 4 (Typescript), Redux. Experience of developing a scalable FrontEnd architecture. Currently leading a FrontEnd team at Fintech startup.  
+- WebPack, Grunt.
+- Deep knowledge of HTML engineering. Understanding of HTML/CSS methodologies, rich experience with CSS preprocessors. 
+- OOP, design patterns.
+- Basic knowledge of Python, Flask Restful, C++, MongoDB, SQL, JQ, PHP.
+Currently interesting in Angular 4 position. Preferably Typescript / Webpack.
+
+Experience years: 2.0
+
+Primary keyword: JavaScript

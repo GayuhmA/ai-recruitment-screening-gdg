@@ -1,0 +1,23 @@
+Position: QA Engineer
+
+About:
+- manual/automated testing;
+- desktop/mobile and WEB application testing;
+- client-server architecture;
+- creating test cases, test plans, test estimations, checklists, bug reports, etc.;
+- leading and supporting projects, interviewing and mentoring junior QAs;
+- communications with clients and developers for resolving technical issues;
+- preparing meetings, demo, documentation, reports, etc.
+
+CV:
+- manual/automated testing;
+- desktop/mobile and WEB application testing;
+- client-server architecture;
+- creating test cases, test plans, test estimations, checklists, bug reports, etc.;
+- leading and supporting projects, interviewing and mentoring junior QAs;
+- communications with clients and developers for resolving technical issues;
+- preparing meetings, demo, documentation, reports, etc.
+
+Experience years: 5.0
+
+Primary keyword: QA

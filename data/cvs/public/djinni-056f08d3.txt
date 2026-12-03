@@ -1,0 +1,69 @@
+Position: Junior QA Engineer
+
+Highlights:
+I tested 5 pet-projects ((functional and non-functional testing, API testing)
+Completed QA engineer courses
+
+About:
+Pet-projects:
+1) Trello
+I tested Trello using API methods, created boards, tables, conducted automated testing in Postman
+- Studying the Trello documentation
+- API testing using “Postman”
+
+2) Privat24 app
+I was testing a mobile application. Identified the main functions of the application and user behavior
+- Creating positive and negative Test Cases
+- Ad hoc testing mobile app
+
+3) Makeup website:
+I learned statuses and request methods through Devtools
+- Analysis of requests for methods and statuses
+- Working with DevTools
+
+4) GOIT Java Education website
+It was a site for testing and finding the maximum number of bugs
+- WEB site testing
+- Creating Bug Reports
+- Creating test cases
+- Working with TestRail, Jira, QAse
+
+Looking for:
+- good project management
+- interesting projects
+- friendly team
+- professional development
+
+CV:
+I tested 5 pet-projects ((functional and non-functional testing, API testing)
+Completed QA engineer courses
+Pet-projects:
+1) Trello
+I tested Trello using API methods, created boards, tables, conducted automated testing in Postman
+- Studying the Trello documentation
+- API testing using “Postman”
+
+2) Privat24 app
+I was testing a mobile application. Identified the main functions of the application and user behavior
+- Creating positive and negative Test Cases
+- Ad hoc testing mobile app
+
+3) Makeup website:
+I learned statuses and request methods through Devtools
+- Analysis of requests for methods and statuses
+- Working with DevTools
+
+4) GOIT Java Education website
+It was a site for testing and finding the maximum number of bugs
+- WEB site testing
+- Creating Bug Reports
+- Creating test cases
+- Working with TestRail, Jira, QAse
+- good project management
+- interesting projects
+- friendly team
+- professional development
+
+Experience years: 0.0
+
+Primary keyword: QA

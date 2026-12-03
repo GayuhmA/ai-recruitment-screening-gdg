@@ -1,0 +1,33 @@
+Position: Интерн/Разработчик Python
+
+Highlights:
+A responsible, fast learner with broad experience
+My autonomous code for a FIRST Tech Challenge robot earned the most points in my district. 
+My npm package was downloaded over 300 times.
+Won NASA Space Apps Challenge 2017 in Kyiv, placed 17th worldwide.
+
+About:
+Beginning my programming journey in 7th-grade learning Web Development, I have since programmed in Python for more than two years and had a year of experience in Java and JavaScript(Both were AP Computer Science courses I took). I have also placed well in multiple programming competitions, such as the 2019 FIU High School Programming Competition and UCF High School Programming Competition. I also used Java to program robots to compete in the FIRST Tech Challenge, FIRST Robotics Competition, and Robot Drone League with my school robotics team. 
+I have also made multiple projects myself, including:
+commsaurus, an npm-published command line interface for thesaurus
+A script that uses Telegram API to play a text RPG automatically, etc.
+I also made my portfolio website
+
+Looking for:
+A possibility of furthering my knowledge and skills in an established environment.
+
+CV:
+A responsible, fast learner with broad experience
+My autonomous code for a FIRST Tech Challenge robot earned the most points in my district. 
+My npm package was downloaded over 300 times.
+Won NASA Space Apps Challenge 2017 in Kyiv, placed 17th worldwide.
+Beginning my programming journey in 7th-grade learning Web Development, I have since programmed in Python for more than two years and had a year of experience in Java and JavaScript(Both were AP Computer Science courses I took). I have also placed well in multiple programming competitions, such as the 2019 FIU High School Programming Competition and UCF High School Programming Competition. I also used Java to program robots to compete in the FIRST Tech Challenge, FIRST Robotics Competition, and Robot Drone League with my school robotics team. 
+I have also made multiple projects myself, including:
+commsaurus, an npm-published command line interface for thesaurus
+A script that uses Telegram API to play a text RPG automatically, etc.
+I also made my portfolio website
+A possibility of furthering my knowledge and skills in an established environment.
+
+Experience years: 0.0
+
+Primary keyword: Python

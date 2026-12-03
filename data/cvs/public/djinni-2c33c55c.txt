@@ -1,0 +1,123 @@
+Position: Tableau розробник
+
+About:
+Experience	Soft Serve ( January 2022 - March 2023)
+	
+Project Description	Decarb Solution
+Customer	US company 
+
+Involvement Duration	10 month 
+
+Project Role	Junior DW/BI developer
+
+Responsibilities	Generate Tableau reports based on different data sources.
+Fixing bugs in Tableau reports 
+Architecture and design
+Unit testing
+Direct communication with customers
+
+Project Team Size	4 team members 
+
+Tools & Technologies	Tableau
+	
+
+Company	Renome Smart (2020 – December 2021)
+	
+	E-Commerce Lingerie online store.
+Project Description	An e-commerce site that offers women to choose underwear that can be delivered home or picked up in an offline store
+
+Customer	US company
+
+Involvement Duration	6 month
+
+Project Role	Junior QA
+
+Responsibilities	Issue testing using Magento 1/2: Order,shipment,product,price rule, cron job etc
+Verifying issues and reporting bugs and improvements, testing new features
+Functional, usability, regression, smoke testing 
+Working with SQL queries
+Project Team Size	4 – 6 team members
+
+Tools & Technologies	Magento 1/2, BrowserStack, Jira, Google sheets, SnagIt, Chrome Devtools, MS SQL Server
+	
+	Recruitment marketing CRM Platform
+Project Description	Recruitment marketing CRM Platform. Platform that enables candidates and employers to upload their profiles and to find the best matches
+
+Customer	United Kingdom
+
+Involvement Duration	1 year
+
+Project Role	Junior QA
+
+Responsibilities	Writing and executing test cases
+Verifying issues and reporting bugs and improvements, testing new features
+Functional, usability, regression testing
+Functional, UI, usability, regression testing on Android and iOS devices
+Verifying issues and reporting bugs and improvements, testing new features
+Working with SQL queries and Tableau report
+Project Team Size	4 – 6 team members
+
+Tools & Technologies	Jira, Google sheets, SnagIt, Chrome Devtools, VMWare Workstation, MS SQL Server, Tableau
+
+CV:
+Experience	Soft Serve ( January 2022 - March 2023)
+	
+Project Description	Decarb Solution
+Customer	US company 
+
+Involvement Duration	10 month 
+
+Project Role	Junior DW/BI developer
+
+Responsibilities	Generate Tableau reports based on different data sources.
+Fixing bugs in Tableau reports 
+Architecture and design
+Unit testing
+Direct communication with customers
+
+Project Team Size	4 team members 
+
+Tools & Technologies	Tableau
+	
+
+Company	Renome Smart (2020 – December 2021)
+	
+	E-Commerce Lingerie online store.
+Project Description	An e-commerce site that offers women to choose underwear that can be delivered home or picked up in an offline store
+
+Customer	US company
+
+Involvement Duration	6 month
+
+Project Role	Junior QA
+
+Responsibilities	Issue testing using Magento 1/2: Order,shipment,product,price rule, cron job etc
+Verifying issues and reporting bugs and improvements, testing new features
+Functional, usability, regression, smoke testing 
+Working with SQL queries
+Project Team Size	4 – 6 team members
+
+Tools & Technologies	Magento 1/2, BrowserStack, Jira, Google sheets, SnagIt, Chrome Devtools, MS SQL Server
+	
+	Recruitment marketing CRM Platform
+Project Description	Recruitment marketing CRM Platform. Platform that enables candidates and employers to upload their profiles and to find the best matches
+
+Customer	United Kingdom
+
+Involvement Duration	1 year
+
+Project Role	Junior QA
+
+Responsibilities	Writing and executing test cases
+Verifying issues and reporting bugs and improvements, testing new features
+Functional, usability, regression testing
+Functional, UI, usability, regression testing on Android and iOS devices
+Verifying issues and reporting bugs and improvements, testing new features
+Working with SQL queries and Tableau report
+Project Team Size	4 – 6 team members
+
+Tools & Technologies	Jira, Google sheets, SnagIt, Chrome Devtools, VMWare Workstation, MS SQL Server, Tableau
+
+Experience years: 2.0
+
+Primary keyword: Data Analyst
