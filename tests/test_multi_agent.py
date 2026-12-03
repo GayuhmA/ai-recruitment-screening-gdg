@@ -160,3 +160,47 @@ def test_first_failure_by_time_sets_final_reason():
     first = min((e for e in t.events if e.status == "stopped" and e.reason != StopReason.completed),
                 key=lambda e: e.t)
     assert t.final.reason == first.reason
+
+
+def test_stopped_events_carry_each_workers_own_time_and_events_are_ordered():
+    ticks = itertools.count()
+    t = run(RoutedFakeLLM(route({"python": 4, "sql": 3, "git": 5})), budget=Budget(10**6, 10**6, clock=lambda: next(ticks)))
+    ts = [e.t for e in t.events]
+    assert ts == sorted(ts)
+    parser_stop = next(e for e in t.events if e.worker == "parser" and e.status == "stopped")
+    assert parser_stop.t < min(e.t for e in t.events if e.status == "scored")
+
+
+def test_duplicate_rejections_for_one_criterion_count_once():
+    def twice(n):
+        return {"accept": False, "rejections": [{"criterion_id": "git", "feedback": "too high"},
+                                                {"criterion_id": "git", "feedback": "wrong evidence"}]}
+    llm = RoutedFakeLLM(route({"python": 4, "sql": 3, "git": 5}, twice))
+    t = run(llm)
+    assert t.final.reason == StopReason.judge_rejected
+    assert sum(1 for _, u in llm.calls if "\nSCORES\n" in u) == 1 + MAX_RETRIES
+    git = [u.split("\n")[1] for _, u in llm.calls if u.startswith("CRITERION git")]
+    assert len(git) == len(set(git))  # never two re-scores with the same ATTEMPT
+
+
+def test_earlier_failure_wins_over_a_later_one_in_criteria_order():
+    clock = {"t": 0.0}  # each failing branch moves the clock, so git's failure is earlier whatever the run order
+
+    def late_error(a):
+        clock["t"] = 10.0
+        return LLMCallError("500")
+
+    def early_wrong_id(a):
+        clock["t"] = 5.0
+        return {"criterion_id": "docker", "score": 3, "evidence": ["Git"], "reasoning": "r"}
+    t = run(RoutedFakeLLM(route({"python": late_error, "sql": 3, "git": early_wrong_id})),
+            budget=Budget(10**6, 600, clock=lambda: clock["t"]))
+    assert t.final.reason == StopReason.parse_failed  # git failed first in time, though python comes first
+
+
+def test_simultaneous_failures_tie_break_by_criteria_order():
+    def wrong(a):
+        return {"criterion_id": "docker", "score": 3, "evidence": ["Git"], "reasoning": "r"}
+    t = run(RoutedFakeLLM(route({"python": 4, "sql": lambda a: LLMCallError("500"), "git": wrong})),
+            budget=Budget(10**6, 600, clock=lambda: 0.0))
+    assert t.final.reason == StopReason.tool_error  # sql before git when t is equal

@@ -33,3 +33,8 @@ def test_empty_quote_counts_as_missing():
 
 def test_typographic_quotes_match_plain_ones():
     assert check(s(3, "Angular's router"), CV) is None
+
+
+def test_dashes_and_invisible_characters_do_not_break_a_copy():
+    assert check(s(3, "2019-2021"), "Worked 2019–2021 at Acme") is None
+    assert check(s(3, "FastAPI"), "Built with Fast\u200bAPI") is None

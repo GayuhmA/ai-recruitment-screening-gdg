@@ -3,6 +3,7 @@
 One graph per CV. Every worker that ran ends with exactly one "stopped" event, written by the finish node.
 """
 
+import inspect
 import operator
 from pathlib import Path
 from typing import Annotated, TypedDict
@@ -12,6 +13,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 from pydantic import BaseModel
 
+from cv_screen import verifier
 from cv_screen.baseline import weighted_score
 from cv_screen.llm import Budget, LLMCallError, LLMParseError, LLMResult, StructuredLLM
 from cv_screen.models import CV, Criteria, CriterionScore, Final, JobDesc, StopReason, Trace, TraceEvent
@@ -23,7 +25,8 @@ SCORER_PROMPT = (_PROMPTS / "scorer.md").read_text()
 JUDGE_PROMPT = (_PROMPTS / "judge.md").read_text()
 MAX_RETRIES = 2
 RECURSION_LIMIT = 100
-PROMPT = "\n".join([PARSER_PROMPT, SCORER_PROMPT, JUDGE_PROMPT, f"MAX_RETRIES={MAX_RETRIES}"])
+# Fingerprint input: prompts plus the code that decides outcomes, so a changed verifier or graph re-scores.
+PROMPT = "\n".join([PARSER_PROMPT, SCORER_PROMPT, JUDGE_PROMPT, inspect.getsource(verifier), Path(__file__).read_text()])
 
 
 class ParsedCV(BaseModel):
@@ -59,6 +62,7 @@ class _State(TypedDict, total=False):
     judge_retries: dict[str, int]  # written by the judge only
     retry: list[tuple[str, str]]  # (criterion id, feedback) to re-score next
     details: Annotated[dict[str, str], _merge]  # worker -> detail for its "stopped" event
+    last_t: Annotated[dict[str, float], _merge]  # worker -> when it last finished work (its "stopped" time)
     final_events: list[TraceEvent]
 
 
@@ -101,7 +105,7 @@ def score_multi_agent(job: JobDesc, cv: CV, criteria: Criteria, llm: StructuredL
         res = ask("parser", PARSER_PROMPT, cv.text, ParsedCV)
         if isinstance(res, TraceEvent):
             return {"ran": ["parser"], "failures": [res]}
-        return {"parsed": res.parsed, "tokens": [("parser", res.tokens)], "ran": ["parser"]}
+        return {"parsed": res.parsed, "tokens": [("parser", res.tokens)], "ran": ["parser"], "last_t": {"parser": now()}}
 
     def fan_out(state: _State) -> str | list[Send]:
         if state.get("failures"):
@@ -121,7 +125,7 @@ def score_multi_agent(job: JobDesc, cv: CV, criteria: Criteria, llm: StructuredL
         event = TraceEvent(t=now(), node="scorer", worker=worker, status="scored",
                            retry=arg["attempt"] - 1 or None)
         return {"scores": {cid: res.parsed}, "attempts": {cid: arg["attempt"]}, "tokens": [(worker, res.tokens)],
-                "ran": [worker], "events": [event]}
+                "ran": [worker], "events": [event], "last_t": {worker: event.t}}
 
     def send_back(worker: str, reason: StopReason, key: str, state: _State, feedback: list[tuple[str, str]]) -> dict:
         """Count one retry per rejected criterion in state[key]; past MAX_RETRIES the worker stops with `reason`."""
@@ -141,7 +145,7 @@ def score_multi_agent(job: JobDesc, cv: CV, criteria: Criteria, llm: StructuredL
             return {}
         feedback = [(cid, fb) for cid in ids if (fb := check(state["scores"][cid], cv.text)) is not None]
         return {**send_back("verifier", StopReason.invalid_evidence, "evidence_retries", state, feedback),
-                "ran": ["verifier"]}
+                "ran": ["verifier"], "last_t": {"verifier": now()}}
 
     def judge(state: _State) -> dict:
         scores = "\n".join(state["scores"][cid].model_dump_json() for cid in ids)
@@ -152,9 +156,13 @@ def score_multi_agent(job: JobDesc, cv: CV, criteria: Criteria, llm: StructuredL
         v = res.parsed
         unknown = [r.criterion_id for r in v.rejections if r.criterion_id not in ids]
         details = {"judge": f"ignored rejections for unknown criteria: {unknown}"} if unknown else {}
-        feedback = [] if v.accept else [(r.criterion_id, r.feedback) for r in v.rejections if r.criterion_id in ids]
+        by_id: dict[str, list[str]] = {}  # one re-score per criterion, even if the judge names it twice
+        for r in v.rejections:
+            if r.criterion_id in ids:
+                by_id.setdefault(r.criterion_id, []).append(r.feedback)
+        feedback = [] if v.accept else [(cid, " ".join(fbs)) for cid, fbs in by_id.items()]
         return {**send_back("judge", StopReason.judge_rejected, "judge_retries", state, feedback),
-                "tokens": [("judge", res.tokens)], "ran": ["judge"], "details": details}
+                "tokens": [("judge", res.tokens)], "ran": ["judge"], "details": details, "last_t": {"judge": now()}}
 
     def then(target: str):
         def route(state: _State) -> str | list[Send]:
@@ -171,10 +179,9 @@ def score_multi_agent(job: JobDesc, cv: CV, criteria: Criteria, llm: StructuredL
         tokens: dict[str, int] = {}
         for worker, n in state.get("tokens", []):
             tokens[worker] = tokens.get(worker, 0) + n
-        t = now()
         # Tokens live on the "stopped" events only (worker totals): report.py sums every event's tokens.
-        details = state.get("details", {})
-        stops = [failed.get(w) or TraceEvent(t=t, node=w.split(":")[0], worker=w, status="stopped",
+        details, last_t = state.get("details", {}), state.get("last_t", {})
+        stops = [failed.get(w) or TraceEvent(t=last_t[w], node=w.split(":")[0], worker=w, status="stopped",
                                              reason=StopReason.completed, detail=details.get(w))
                  for w in dict.fromkeys(state.get("ran", []))]
         stops = [e.model_copy(update={"tokens": tokens.get(e.worker)}) for e in stops]
@@ -208,4 +215,4 @@ def score_multi_agent(job: JobDesc, cv: CV, criteria: Criteria, llm: StructuredL
     score = round(weighted_score(criteria, scores), 2) if reason == StopReason.completed else None
     return Trace(run_id=run_id, job_id=job.job_id, cv_id=cv.cv_id, split=cv.split, scorer="multi_agent",
                  model=llm.model, final=Final(score=score, reason=reason), criteria_scores=scores,
-                 events=state.get("events", []) + stops)
+                 events=sorted(state.get("events", []) + stops, key=lambda e: e.t))  # report.py: events[-1].t = run time

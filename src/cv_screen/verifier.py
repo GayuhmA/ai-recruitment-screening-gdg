@@ -6,8 +6,10 @@ import unicodedata
 
 from cv_screen.models import CriterionScore
 
-# NFKC leaves typographic quotes alone; models often swap them for plain ones when copying.
-_QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'})
+# NFKC leaves typographic quotes and dashes alone, and models swap them for plain ones when copying;
+# invisible characters (zero-width space, soft hyphen, BOM) are dropped.
+_QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", "‐": "-", "‑": "-",
+                         "−": "-", "\u200b": None, "\u00ad": None, "\ufeff": None})
 
 
 def normalize(text: str) -> str:

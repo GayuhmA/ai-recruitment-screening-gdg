@@ -88,3 +88,8 @@ def test_multi_agent_registered_with_its_own_fingerprint():
 def test_run_eval_defaults_leave_room_for_rate_limited_multi_agent():
     d = inspect.signature(run_eval).parameters
     assert (d["max_tokens"].default, d["max_seconds"].default) == (60_000, 600)
+
+
+def test_multi_agent_fingerprint_covers_the_verifier_code():
+    from cv_screen import multi_agent, verifier
+    assert inspect.getsource(verifier) in multi_agent.PROMPT
