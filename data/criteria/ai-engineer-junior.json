@@ -1,0 +1,35 @@
+{
+  "job_id": "ai-engineer-junior",
+  "items": [
+    {
+      "id": "python_dev",
+      "name": "Python development experience",
+      "weight": 0.2777777777777778,
+      "evidence_hint": "Mention of Python in work history, projects, or skill sections with practical application"
+    },
+    {
+      "id": "data_libraries",
+      "name": "Data processing libraries",
+      "weight": 0.2222222222222222,
+      "evidence_hint": "Experience using numpy, pandas, scipy, or similar data processing libraries"
+    },
+    {
+      "id": "dev_tools",
+      "name": "GIT Linux and bash",
+      "weight": 0.2222222222222222,
+      "evidence_hint": "Listed proficiency or project usage involving Git version control, Linux environments, and bash scripting"
+    },
+    {
+      "id": "ml_frameworks",
+      "name": "Machine Learning and CV frameworks",
+      "weight": 0.16666666666666666,
+      "evidence_hint": "Hands-on experience with OpenCV, PyTorch, TensorFlow, Keras, or YOLO"
+    },
+    {
+      "id": "c_cpp_experience",
+      "name": "C and C++ experience",
+      "weight": 0.1111111111111111,
+      "evidence_hint": "Mention of C or C++ programming, compiled projects, or Python C extensions"
+    }
+  ]
+}
