@@ -1,0 +1,23 @@
+Position: Python/Django Developer
+
+About:
+Labrin - Working on the backend of cargo websites like beepex.az, bringly.az, touchex.ru
+Tasks included templating, signup with sms code, pulling categories from state customs agency api, integrating xml product list into website, and etc. Mostly used django/postgres/vanilla js for the tasks, sometimes other technologies like celery/redis
+
+TexnoEra - Mentor at the coding school. Helped and lead students with their homeworks and final projects. Was a great experience, as I gained much knowledge helping others, and improved my leadership skills too.
+
+Looking for:
+Interesting problems to solve
+Chance to improve and grow, get training for the things I'm not strong at (like the devops side of the thing)
+
+CV:
+Labrin - Working on the backend of cargo websites like beepex.az, bringly.az, touchex.ru
+Tasks included templating, signup with sms code, pulling categories from state customs agency api, integrating xml product list into website, and etc. Mostly used django/postgres/vanilla js for the tasks, sometimes other technologies like celery/redis
+
+TexnoEra - Mentor at the coding school. Helped and lead students with their homeworks and final projects. Was a great experience, as I gained much knowledge helping others, and improved my leadership skills too.
+Interesting problems to solve
+Chance to improve and grow, get training for the things I'm not strong at (like the devops side of the thing)
+
+Experience years: 1.0
+
+Primary keyword: Python

@@ -1,0 +1,27 @@
+Position: PHP Developer
+
+Highlights:
+Hillel IT School, Kyiv, PHP Advanced.
+QA Start, Start IT.
+
+About:
+PHP, Yii 2, Symfony, OOP, MVC, git, MySql, MariaDB, PostgreSQL, Linux, Shell, Docker.
+
+Work experience in SMS&Viber distribution company.
+Current position: Junior PHP Developer.
+Responsibilities: development of new functional, support for existing one.
+The desire of getting new knowledges, practices and also, to be familiar with new approaches in programming.
+
+CV:
+Hillel IT School, Kyiv, PHP Advanced.
+QA Start, Start IT.
+PHP, Yii 2, Symfony, OOP, MVC, git, MySql, MariaDB, PostgreSQL, Linux, Shell, Docker.
+
+Work experience in SMS&Viber distribution company.
+Current position: Junior PHP Developer.
+Responsibilities: development of new functional, support for existing one.
+The desire of getting new knowledges, practices and also, to be familiar with new approaches in programming.
+
+Experience years: 2.0
+
+Primary keyword: PHP

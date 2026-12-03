@@ -1,0 +1,27 @@
+Position: Business Analyst
+
+About:
+Position:	Business Analyst trainee
+Date:		Mar 2022 - Aug 2022
+Project:	Informational social project about the war in Ukraine
+Has been mentored by a Senior Business Analyst from EPAM to accomplish such tasks:
+- requirements elicitation;
+- backlog creation (user stories writing, feature description);
+- interaction with the Agile development team (1 front-end developer, 3 back-end developers, 1 UI/UX designer, 1 senior BA, 1 Project Manager, 1 QA engineer).
+
+Looking for:
+I'm most interested in project in such fields as: food production, healthy eating, health care.
+
+CV:
+Position:	Business Analyst trainee
+Date:		Mar 2022 - Aug 2022
+Project:	Informational social project about the war in Ukraine
+Has been mentored by a Senior Business Analyst from EPAM to accomplish such tasks:
+- requirements elicitation;
+- backlog creation (user stories writing, feature description);
+- interaction with the Agile development team (1 front-end developer, 3 back-end developers, 1 UI/UX designer, 1 senior BA, 1 Project Manager, 1 QA engineer).
+I'm most interested in project in such fields as: food production, healthy eating, health care.
+
+Experience years: 0.5
+
+Primary keyword: Java

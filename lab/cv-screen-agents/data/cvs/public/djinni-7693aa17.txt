@@ -1,0 +1,23 @@
+Position: QA Automation Engineer
+
+Highlights:
+Pet-project: a web-application. Used technologies and programming languages :Tomcat, Maven, Java Spring framework, Java Script, SQL, Hibernate, HTML5, CSS. The program is designed to coordinate patient-doctor interaction via booking appointments to a doctor and other related functions. Among functions are: users login, select/edit the schedule as a doctor (user role), book/cancel an appointment for doctor as a patient. For more info refer to  README in git repository.
+
+About:
+- Check pet project based on Java Spring . See README [link]
+- Research internship in University of Leiden, The Netherlands
+- QA manual/QA automation internship in MacPaw (Kyiv, Ukraine)
+
+Looking for:
+After a year and a half of self-education, 9 months of research internship in the Netherlands I desire to get challenging and interesting job.
+
+CV:
+Pet-project: a web-application. Used technologies and programming languages :Tomcat, Maven, Java Spring framework, Java Script, SQL, Hibernate, HTML5, CSS. The program is designed to coordinate patient-doctor interaction via booking appointments to a doctor and other related functions. Among functions are: users login, select/edit the schedule as a doctor (user role), book/cancel an appointment for doctor as a patient. For more info refer to  README in git repository.
+- Check pet project based on Java Spring . See README [link]
+- Research internship in University of Leiden, The Netherlands
+- QA manual/QA automation internship in MacPaw (Kyiv, Ukraine)
+After a year and a half of self-education, 9 months of research internship in the Netherlands I desire to get challenging and interesting job.
+
+Experience years: 0.5
+
+Primary keyword: JavaScript

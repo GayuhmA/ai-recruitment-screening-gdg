@@ -1,0 +1,43 @@
+Position: Front-end Developer
+
+Highlights:
+I have 3 own Pet-projects.
+
+About:
+PROJECT EXPERIENCE
+
+Barbershop [HTML, SASS, JS, Parcel]
+A website with a responsive layout.
+Build project on githab, check for build errors and live page performance.
+
+Filmoteka (Team Project) [HTML, SASS, JS, Handlebars, REST API, AJAX, Parcel]
+Responsive web site for searching movies and with a custom library where you can save watched movies and add movies to your watchlist.
+App component with Public and Private routes, AuthPage page logic.
+
+Image finder App [HTML,React.js, REST API, AXIOS, Create React App]
+App for searching images built with React.
+
+Phonebook App [HTML,React.js, REST API, AXIOS, Create React App]
+An application built with React to store contacts is currently under development.
+
+CV:
+I have 3 own Pet-projects.
+PROJECT EXPERIENCE
+
+Barbershop [HTML, SASS, JS, Parcel]
+A website with a responsive layout.
+Build project on githab, check for build errors and live page performance.
+
+Filmoteka (Team Project) [HTML, SASS, JS, Handlebars, REST API, AJAX, Parcel]
+Responsive web site for searching movies and with a custom library where you can save watched movies and add movies to your watchlist.
+App component with Public and Private routes, AuthPage page logic.
+
+Image finder App [HTML,React.js, REST API, AXIOS, Create React App]
+App for searching images built with React.
+
+Phonebook App [HTML,React.js, REST API, AXIOS, Create React App]
+An application built with React to store contacts is currently under development.
+
+Experience years: 0.0
+
+Primary keyword: JavaScript

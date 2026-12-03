@@ -1,0 +1,27 @@
+Position: IT Infrastructure Systems Administrator
+
+About:
+- system / infrastructure monitoring based on the Nagios XI application
+- monitoring with the use of the Monit24.pl service
+- administration of the ScheduleIN tool
+- automation based on scripts written in Bash / Powershell
+- basic administration of servers from the Windows Server / Linux (RedHat) and Windows Server families
+- backup system support - Commvault / Dell EMC NetWorker
+- work with Amazon Web Services (AWS) cloud services
+- basic administration of Oracle, PostgreSQL databases
+- VMware server virtualization technology
+
+CV:
+- system / infrastructure monitoring based on the Nagios XI application
+- monitoring with the use of the Monit24.pl service
+- administration of the ScheduleIN tool
+- automation based on scripts written in Bash / Powershell
+- basic administration of servers from the Windows Server / Linux (RedHat) and Windows Server families
+- backup system support - Commvault / Dell EMC NetWorker
+- work with Amazon Web Services (AWS) cloud services
+- basic administration of Oracle, PostgreSQL databases
+- VMware server virtualization technology
+
+Experience years: 4.0
+
+Primary keyword: Sysadmin

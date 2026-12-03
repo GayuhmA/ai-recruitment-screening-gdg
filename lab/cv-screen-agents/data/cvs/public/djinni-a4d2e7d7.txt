@@ -1,0 +1,35 @@
+Position: Android Developer
+
+About:
+14 years in the industry, and 6 last years in Android development.
+Currently I work as a remote developer in a mobile department at MindGeek, a large product-based company in Montreal, Canada. At MindGeek I have been working on a number of projects, among which the most notable are the following:
+
+Kode - A browser application with a video downloading feature and in-app media player.
+
+VPNhub Free VPN - VPNhub Free VPN - a VPN application
+
+Some of my personal projects:
+Jigsaw Puzzle Demo - I work on this project in my spare time since I have always been fascinated with the idea of creating a game, even a very simple one. This game is implemented only using Android's out-ofthe-box stuff - SurfaceView and Canvas, no any 3rd-party game or graphic libraries.
+
+Simple Disk Space Widget - A personal project I worked on for a few weeks out of curiosity. This widget only does what its name says - shows available disk space on your device with a progress bar of your chosen color.
+
+Looking for:
+Looking for a fully remote position with a flexible schedule.
+
+CV:
+14 years in the industry, and 6 last years in Android development.
+Currently I work as a remote developer in a mobile department at MindGeek, a large product-based company in Montreal, Canada. At MindGeek I have been working on a number of projects, among which the most notable are the following:
+
+Kode - A browser application with a video downloading feature and in-app media player.
+
+VPNhub Free VPN - VPNhub Free VPN - a VPN application
+
+Some of my personal projects:
+Jigsaw Puzzle Demo - I work on this project in my spare time since I have always been fascinated with the idea of creating a game, even a very simple one. This game is implemented only using Android's out-ofthe-box stuff - SurfaceView and Canvas, no any 3rd-party game or graphic libraries.
+
+Simple Disk Space Widget - A personal project I worked on for a few weeks out of curiosity. This widget only does what its name says - shows available disk space on your device with a progress bar of your chosen color.
+Looking for a fully remote position with a flexible schedule.
+
+Experience years: 6.0
+
+Primary keyword: Android

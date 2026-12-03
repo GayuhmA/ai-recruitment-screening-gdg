@@ -1,0 +1,59 @@
+Position: PHP Developer
+
+About:
+I'm a developer with 2 years of experience, until recently I was a Magento backend developer. Now I want to try myself in something new, and I'm learning Laravel framework.
+
+SKILLS
+Languages: PHP , HTML
+, JavaScript , JQuery , Ajax
+, SQL
+Databases: MySQL
+Framework: Zend ,Laravel (currently learning) MVC
+Architecture
+Server Environment:
+LAMP and Nginx Server
+Version Control System:
+GIT
+Local Environment:
+Docker
+Operation System: Linux
+ECommerce: Magento 2
+
+Magento Back-end Developer
+Ronis Business Tools - Kharkiv, Kharkivs'ka oblast
+Worked as a back-end developer on several projects . 
+-Provide technical support, perform troubleshooting functions and resolve issues
+-Module development for  Magento development and customization by optimizing the performance of the sites
+-Worked with the design team to implement new features and functionality in Magento, including responsive web design for mobile devices
+-Developed integrations between Magento and other systems using APIs such as SOAP/REST
+
+CV:
+I'm a developer with 2 years of experience, until recently I was a Magento backend developer. Now I want to try myself in something new, and I'm learning Laravel framework.
+
+SKILLS
+Languages: PHP , HTML
+, JavaScript , JQuery , Ajax
+, SQL
+Databases: MySQL
+Framework: Zend ,Laravel (currently learning) MVC
+Architecture
+Server Environment:
+LAMP and Nginx Server
+Version Control System:
+GIT
+Local Environment:
+Docker
+Operation System: Linux
+ECommerce: Magento 2
+
+Magento Back-end Developer
+Ronis Business Tools - Kharkiv, Kharkivs'ka oblast
+Worked as a back-end developer on several projects . 
+-Provide technical support, perform troubleshooting functions and resolve issues
+-Module development for  Magento development and customization by optimizing the performance of the sites
+-Worked with the design team to implement new features and functionality in Magento, including responsive web design for mobile devices
+-Developed integrations between Magento and other systems using APIs such as SOAP/REST
+
+Experience years: 2.0
+
+Primary keyword: PHP

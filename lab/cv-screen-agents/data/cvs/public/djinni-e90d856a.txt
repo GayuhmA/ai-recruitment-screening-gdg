@@ -1,0 +1,101 @@
+Position: Full-stack software engineer (JS ecosystem)
+
+Highlights:
+-  developed back-end part of not-so-small application from scratch
+
+- worked with a huge amount of different microservices
+
+- implemented time zones functionality, which was crucial for the application with UK/US markets 
+
+- worked with startups and participated in MVP creation !
+
+- worked with the projects, where there have been my non-main langages (PHP, Java, C#), I learn fast =)
+
+- sometimes I even write tests, if time permits =) 
+
+- conducted several successfull tech presentations inside the company
+
+- successfully created documentation for the projects and refactored the code, so it looked much easier to navigate/modularize
+
+- supported several projects as a solo developer at the same time
+
+- have a lot of experience with client demo meetings, as I understand, what the client needs and how to explain difficult tech stuff so that the client gets the general idea :)
+
+- personally developed possible future features plan. Some of those have been approved and paid for by the customer
+
+About:
+I have ~ 2 years of experience, during this time:
+
+- i had an opportunity to work for a product company as a solo front-end guy, supporting and developng client-side features for several projects at the same time
+
+- had an opportunity to work in both outsource and outstuff models as a full-stack specialist, supporting existing projects and developing new (and successfull!) ones from sratch.
+
+- had an opportunity to guide and help my colleagues and perform with in-company techical presentations
+
+- had an opportunity to actively participate in demo meetings and tech investigations
+
+Main stack: 
+Databases: relational ones (PostgreSQL, MySQL, Microsoft SQL Server), no-SQL (MongoDb, CouchDB)
+
+Technologies: JS (modern style), both in the browser and server-side (NodeJS runtime), TypeScript, React/Redux/MobX (and all the ecosystem), ExpressJS (Koa, Hapi), NextJS, GraphQL
+
+Microservices: a lot = ) can talk a lot about my experience with those
+
+This is just the fraction of the information. I always learn and my stack is ever-expanding.
+
+Looking for:
+- the ability to change/choose projects
+
+- the ability to  learn and grow inside the company/team
+
+- would prefer not to work with vanilla JS/site builder(Wix, Wordpress) projects
+
+CV:
+-  developed back-end part of not-so-small application from scratch
+
+- worked with a huge amount of different microservices
+
+- implemented time zones functionality, which was crucial for the application with UK/US markets 
+
+- worked with startups and participated in MVP creation !
+
+- worked with the projects, where there have been my non-main langages (PHP, Java, C#), I learn fast =)
+
+- sometimes I even write tests, if time permits =) 
+
+- conducted several successfull tech presentations inside the company
+
+- successfully created documentation for the projects and refactored the code, so it looked much easier to navigate/modularize
+
+- supported several projects as a solo developer at the same time
+
+- have a lot of experience with client demo meetings, as I understand, what the client needs and how to explain difficult tech stuff so that the client gets the general idea :)
+
+- personally developed possible future features plan. Some of those have been approved and paid for by the customer
+I have ~ 2 years of experience, during this time:
+
+- i had an opportunity to work for a product company as a solo front-end guy, supporting and developng client-side features for several projects at the same time
+
+- had an opportunity to work in both outsource and outstuff models as a full-stack specialist, supporting existing projects and developing new (and successfull!) ones from sratch.
+
+- had an opportunity to guide and help my colleagues and perform with in-company techical presentations
+
+- had an opportunity to actively participate in demo meetings and tech investigations
+
+Main stack: 
+Databases: relational ones (PostgreSQL, MySQL, Microsoft SQL Server), no-SQL (MongoDb, CouchDB)
+
+Technologies: JS (modern style), both in the browser and server-side (NodeJS runtime), TypeScript, React/Redux/MobX (and all the ecosystem), ExpressJS (Koa, Hapi), NextJS, GraphQL
+
+Microservices: a lot = ) can talk a lot about my experience with those
+
+This is just the fraction of the information. I always learn and my stack is ever-expanding.
+- the ability to change/choose projects
+
+- the ability to  learn and grow inside the company/team
+
+- would prefer not to work with vanilla JS/site builder(Wix, Wordpress) projects
+
+Experience years: 2.0
+
+Primary keyword: JavaScript

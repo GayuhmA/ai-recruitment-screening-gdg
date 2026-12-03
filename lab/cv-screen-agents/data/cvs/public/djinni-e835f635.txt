@@ -1,0 +1,11 @@
+Position: Middle Java Developer
+
+About:
+Developed many projects from scratch according to specifications, strictly adhering to deadlines. Also made changes to existing projects. Worked independently with clients. Used technologies such as Spring Boot, Hibernate, MySQL/PostgreSQL, JavaFX, jUnit, Maven. Currently learning React.js to expand my web development skills to become a FullStack developer.
+
+CV:
+Developed many projects from scratch according to specifications, strictly adhering to deadlines. Also made changes to existing projects. Worked independently with clients. Used technologies such as Spring Boot, Hibernate, MySQL/PostgreSQL, JavaFX, jUnit, Maven. Currently learning React.js to expand my web development skills to become a FullStack developer.
+
+Experience years: 2.0
+
+Primary keyword: Java

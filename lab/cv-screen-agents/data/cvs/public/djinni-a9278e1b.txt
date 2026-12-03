@@ -1,0 +1,39 @@
+Position: Database developer MSSQL T-SQL
+
+Highlights:
+Good knowledge t-sql
+Database developer
+Optimization code
+Build indexes
+Understand code writing
+Create stored Procedure
+Create view
+Create table and develop new structure of tables with relations
+Administrate database
+
+About:
+T-sql, HTML, XML, SSMS
+
+Looking for:
+I want to find a job with interesting project with database ms sql server
+I like to created stored procedure and develop structure database and optimization t-sql stored procedure
+In future i want work with c# and .Net
+
+CV:
+Good knowledge t-sql
+Database developer
+Optimization code
+Build indexes
+Understand code writing
+Create stored Procedure
+Create view
+Create table and develop new structure of tables with relations
+Administrate database
+T-sql, HTML, XML, SSMS
+I want to find a job with interesting project with database ms sql server
+I like to created stored procedure and develop structure database and optimization t-sql stored procedure
+In future i want work with c# and .Net
+
+Experience years: 11.0
+
+Primary keyword: SQL

@@ -1,0 +1,15 @@
+Position: Розробник C#
+
+Highlights:
+I have studied and applied various software development methodologies, such as Kanban and Watterfall. I also worked with the CI/CD pipeline in application development.
+
+About:
+I worked a lot in a team with other students, developing various pet-projects for university purposes. Some of them are: A chat bot for feedback support (Telegram), Simple games (Car racing, Arcanoid, etc.),  Web app  for managing the needs of a sports club, Simple Client-Server TCP/Ip apps for sending messages.
+
+CV:
+I have studied and applied various software development methodologies, such as Kanban and Watterfall. I also worked with the CI/CD pipeline in application development.
+I worked a lot in a team with other students, developing various pet-projects for university purposes. Some of them are: A chat bot for feedback support (Telegram), Simple games (Car racing, Arcanoid, etc.),  Web app  for managing the needs of a sports club, Simple Client-Server TCP/Ip apps for sending messages.
+
+Experience years: 0.0
+
+Primary keyword: .NET

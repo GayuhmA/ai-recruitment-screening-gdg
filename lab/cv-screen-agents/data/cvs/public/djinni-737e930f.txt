@@ -1,0 +1,11 @@
+Position: Full Stack Web Developer
+
+About:
+I learn different programming languages. I developed web-application to support the activities of the editorial board of the Scientific Journal JNEP. Also I developed different web-catalogs and marketplaces.
+
+CV:
+I learn different programming languages. I developed web-application to support the activities of the editorial board of the Scientific Journal JNEP. Also I developed different web-catalogs and marketplaces.
+
+Experience years: 1.0
+
+Primary keyword: PHP

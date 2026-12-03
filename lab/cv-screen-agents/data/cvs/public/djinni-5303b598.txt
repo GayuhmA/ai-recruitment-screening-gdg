@@ -1,0 +1,19 @@
+Position: Junior Front-end Developer
+
+About:
+So far, I am a Front-end developer with no experience, but I want to get it. My goal is self-development and career growth in IT.
+
+If we talk about my skills, I know TypeScript, JavaScript, React, and Redux. I know how to work with RESTful API and queries. Moreover, I have experience with some UI libraries, such as Bootstrap and Material UI. I understand how to use BEM metrology and semantic tags. I have experience with Firebase services (Real-time database, hosting, and Auth REST API) and render hosting service.
+
+To prove my skills, I created several pet projects. So you can find all information about pet projects in my CV.
+
+CV:
+So far, I am a Front-end developer with no experience, but I want to get it. My goal is self-development and career growth in IT.
+
+If we talk about my skills, I know TypeScript, JavaScript, React, and Redux. I know how to work with RESTful API and queries. Moreover, I have experience with some UI libraries, such as Bootstrap and Material UI. I understand how to use BEM metrology and semantic tags. I have experience with Firebase services (Real-time database, hosting, and Auth REST API) and render hosting service.
+
+To prove my skills, I created several pet projects. So you can find all information about pet projects in my CV.
+
+Experience years: 0.0
+
+Primary keyword: JavaScript

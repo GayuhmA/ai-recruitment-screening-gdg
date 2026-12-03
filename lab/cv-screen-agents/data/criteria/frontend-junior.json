@@ -1,0 +1,41 @@
+{
+  "job_id": "frontend-junior",
+  "items": [
+    {
+      "id": "angular_experience",
+      "name": "Angular Experience",
+      "weight": 0.21739130434782608,
+      "evidence_hint": "Mentions of Angular 2 or later versions with at least 1 year of duration"
+    },
+    {
+      "id": "javascript_experience",
+      "name": "JavaScript Experience",
+      "weight": 0.21739130434782608,
+      "evidence_hint": "At least 2 years of professional experience using JavaScript"
+    },
+    {
+      "id": "seo_knowledge",
+      "name": "SEO Techniques",
+      "weight": 0.10869565217391304,
+      "evidence_hint": "Projects or skills involving Search Engine Optimisation Techniques"
+    },
+    {
+      "id": "api_development",
+      "name": "API Development",
+      "weight": 0.15217391304347827,
+      "evidence_hint": "Experience building or working with APIs"
+    },
+    {
+      "id": "sql_understanding",
+      "name": "SQL Understanding",
+      "weight": 0.13043478260869565,
+      "evidence_hint": "Mention of SQL databases, queries, or relational database experience"
+    },
+    {
+      "id": "english_proficiency",
+      "name": "English Proficiency",
+      "weight": 0.17391304347826086,
+      "evidence_hint": "Indication of strong intermediate or upper-intermediate English language ability"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+Position: Front-end developer
+
+About:
+I'm a Web Developer with almost 4 years of experience. 
+
+My experience consists of:  
+1. React stack: React Router, Redux, MobX (developed project paying attention on SOLID and OOP principles), Typescript, Material UI, NextJS (short experience), etc.
+
+2. Vue.JS stack: core Vue packages, Vuetify,  vue/composition-api, axios, etc.
+
+3. A little bit familiar with Node.JS, MySQL, Express.JS, Telegraf.JS, GSAP
+
+Project examples:
+CRM, HRM systems, stocks trading platform, company website.
+
+Looking for:
+Looking for long-term cooperation with a good team and ability to try new technologies :-)
+
+Typescript - must have
+
+CV:
+I'm a Web Developer with almost 4 years of experience. 
+
+My experience consists of:  
+1. React stack: React Router, Redux, MobX (developed project paying attention on SOLID and OOP principles), Typescript, Material UI, NextJS (short experience), etc.
+
+2. Vue.JS stack: core Vue packages, Vuetify,  vue/composition-api, axios, etc.
+
+3. A little bit familiar with Node.JS, MySQL, Express.JS, Telegraf.JS, GSAP
+
+Project examples:
+CRM, HRM systems, stocks trading platform, company website.
+Looking for long-term cooperation with a good team and ability to try new technologies :-)
+
+Typescript - must have
+
+Experience years: 4.0
+
+Primary keyword: JavaScript

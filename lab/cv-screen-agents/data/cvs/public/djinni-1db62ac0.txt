@@ -1,0 +1,11 @@
+Position: Chatbot AI
+
+About:
+i have done numerous analytics tasks e.g predictive modelling with python, financial modelling with excel, technical writing in the data space, experience with django backend framework,  and business analytics.
+
+CV:
+i have done numerous analytics tasks e.g predictive modelling with python, financial modelling with excel, technical writing in the data space, experience with django backend framework,  and business analytics.
+
+Experience years: 1.0
+
+Primary keyword: Python

@@ -1,0 +1,23 @@
+Position: Senior Markup Developer, Layout Developer, HTML Developer
+
+About:
+- Deliver engaging user experience through optimization of images, code, and cross-browser compatibility, increasing Time on Page by +60 seconds for +50 websites
+- Expand features, refine code, and improve processes, producing smoother operations and enhancing user engagement.
+- Designed dynamic and browser compatible pages using HTML5, CSS3, jQuery, and Javascript.
+- Built single page applications (SPA), responsive web design, UI using HTML5 grid layouts, CSS3 media queries where its an expression and can be used to either true or false. 
+- Ensure efficient web development by supporting designers and app developers while resolving website performance issues
+
+Looking for:
+Interesting projects where I can make full use of my professional experience and grow professionally.
+
+CV:
+- Deliver engaging user experience through optimization of images, code, and cross-browser compatibility, increasing Time on Page by +60 seconds for +50 websites
+- Expand features, refine code, and improve processes, producing smoother operations and enhancing user engagement.
+- Designed dynamic and browser compatible pages using HTML5, CSS3, jQuery, and Javascript.
+- Built single page applications (SPA), responsive web design, UI using HTML5 grid layouts, CSS3 media queries where its an expression and can be used to either true or false. 
+- Ensure efficient web development by supporting designers and app developers while resolving website performance issues
+Interesting projects where I can make full use of my professional experience and grow professionally.
+
+Experience years: 11.0
+
+Primary keyword: JavaScript

@@ -1,0 +1,27 @@
+Position: Javascript React Developer
+
+About:
+· HTML5, CSS3, Sass, Bootstrap, Material-UI, Canvas, adaptive layout.
+· JavaScript (ES5/6/7), React (redux, react-router, redux-thunk, redux-saga, hooks).
+· Node.JS, Express, MySQL, Firebase, MongoDB.
+· Webpack, TypeScript.
+· Workflow: Git, Bitbucket.
+· Teamwork: Jira.
+
+Looking for:
+I am waiting for a good team and a smart mentorship. I want to work with team lead and with the employer directly.
+I expect a good atmosphere in the company and nice working conditions.
+
+CV:
+· HTML5, CSS3, Sass, Bootstrap, Material-UI, Canvas, adaptive layout.
+· JavaScript (ES5/6/7), React (redux, react-router, redux-thunk, redux-saga, hooks).
+· Node.JS, Express, MySQL, Firebase, MongoDB.
+· Webpack, TypeScript.
+· Workflow: Git, Bitbucket.
+· Teamwork: Jira.
+I am waiting for a good team and a smart mentorship. I want to work with team lead and with the employer directly.
+I expect a good atmosphere in the company and nice working conditions.
+
+Experience years: 1.5
+
+Primary keyword: JavaScript
