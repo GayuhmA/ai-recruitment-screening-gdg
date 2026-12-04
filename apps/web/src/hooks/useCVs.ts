@@ -203,7 +203,7 @@ export function useCVDownloadUrl(
     queryKey: ['cvs', 'download-url', cvId],
     queryFn: () => api.cvs.getDownloadUrl(cvId!),
     enabled: options?.enabled ?? !!cvId,
-    staleTime: 50 * 60 * 1000, // 50 minutes (URL expires in 1 hour)
-    gcTime: 60 * 60 * 1000, // 1 hour
+    staleTime: 4 * 60 * 1000, // 4 minutes (URL expires in 5 min)
+    gcTime: 5 * 60 * 1000, // 5 minutes
   });
 }

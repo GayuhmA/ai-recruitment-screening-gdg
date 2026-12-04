@@ -28,6 +28,10 @@ services:
         value: auto
       - key: S3_FORCE_PATH_STYLE
         value: "true"
+      - key: FRONTEND_URL # the only origin allowed by CORS in production (comma-separate several)
+        value: https://ai-cv-screen-web.vercel.app
+      - key: JWT_SECRET # signs login tokens; Render generates it once and keeps it
+        generateValue: true
       - key: DATABASE_URL # Neon, direct (non-pooled) connection string
         sync: false
       - key: REDIS_URL # Upstash, rediss://default:<password>@<host>.upstash.io:6379

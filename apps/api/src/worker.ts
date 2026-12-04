@@ -14,6 +14,19 @@ import {
 import { getObjectBuffer } from './lib/s3.js';
 import { extractTextFromPdf } from './lib/pdf.js';
 
+const FAIL_MESSAGES: Record<ReturnType<typeof classifyFailReason>, string> = {
+  S3_UPLOAD_FAILED: 'The CV file could not be read from storage',
+  PDF_PARSE_FAILED: 'The PDF could not be read',
+  PDF_TEXT_EMPTY: 'The PDF has no readable text (is it a scanned image?)',
+  AI_QUOTA_EXCEEDED: 'AI quota exceeded, please try again later',
+  AI_RATE_LIMITED: 'AI service is busy, please try again later',
+  AI_AUTH_FAILED: 'AI analysis is unavailable',
+  AI_TIMEOUT: 'AI analysis timed out, please try again',
+  AI_FAILED: 'AI analysis failed',
+  DB_FAILED: 'Processing failed',
+  UNKNOWN: 'Processing failed',
+};
+
 // Classify error reason for user-friendly display
 function classifyFailReason(
   err: unknown,
@@ -30,7 +43,7 @@ function classifyFailReason(
   | 'UNKNOWN' {
   const msg = err instanceof Error ? err.message : String(err);
 
-  // Storage errors
+  // Storage errors (FAIL_MESSAGES below holds the text users see for each reason)
   if (/NoSuchBucket|bucket|S3|MinIO|download/i.test(msg))
     return 'S3_UPLOAD_FAILED';
 
@@ -334,11 +347,12 @@ new Worker(
     } catch (err) {
       // Robust error handling with classified reason
       const failReason = classifyFailReason(err);
-      const errorMessage = err instanceof Error ? err.message : String(err);
+      // Raw error text (S3, Prisma, Gemini internals) stays in the logs; users see a fixed message.
+      const errorMessage = FAIL_MESSAGES[failReason];
 
       console.error(
         `❌ CV processing failed for ${cvDocumentId}:`,
-        errorMessage,
+        err instanceof Error ? err.message : String(err),
       );
 
       // === NON-AI FAILURE (tetap FAILED) ===

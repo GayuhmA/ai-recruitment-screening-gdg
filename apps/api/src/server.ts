@@ -15,18 +15,38 @@ console.log('PORT:', process.env.PORT);
 import { prisma } from './lib/db.js';
 console.log('Prisma client imported');
 
-import { putCvObject, getPresignedDownloadUrl } from './lib/s3.js';
+import {
+  putCvObject,
+  getPresignedDownloadUrl,
+  deleteCvObjects,
+} from './lib/s3.js';
 console.log('S3 module imported');
 
 import { cvQueue } from './lib/bullmq.js';
 console.log('BullMQ module imported');
 
-const app = Fastify({ logger: true });
+import {
+  assertAuthConfig,
+  signAccessToken,
+  verifyAccessToken,
+  verifyGoogleIdToken,
+  randomPassword,
+} from './lib/auth.js';
 
-// CORS configuration - dynamic based on environment
+assertAuthConfig();
+
+// trustProxy: 1 trusts only the address added by Render's own proxy (the rightmost X-Forwarded-For entry).
+// `true` would take the leftmost entry, which the client writes itself and could change per request
+// to slip past every per-IP rate limit.
+const app = Fastify({ logger: true, trustProxy: 1 });
+
+// Production accepts only the web app's origin(s): FRONTEND_URL, comma-separated.
 const corsOrigins =
   process.env.NODE_ENV === 'production'
-    ? true // Allow all origins in production (Railway)
+    ? (process.env.FRONTEND_URL ?? '')
+        .split(',')
+        .map((o) => o.trim().replace(/\/$/, ''))
+        .filter(Boolean)
     : [
         'http://localhost:3000',
         'http://localhost:3003',
@@ -36,8 +56,39 @@ const corsOrigins =
 
 await app.register(cors, {
   origin: corsOrigins,
-  credentials: true,
+  credentials: false, // auth is a Bearer header, never a cookie
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+});
+
+app.addHook('onSend', async (_req, reply, payload) => {
+  reply.header('X-Content-Type-Options', 'nosniff');
+  reply.header('X-Frame-Options', 'DENY');
+  reply.header('Referrer-Policy', 'no-referrer');
+  reply.header('Cache-Control', 'no-store');
+  reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  reply.header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+  return payload;
+});
+
+// One place turns errors into responses: bad input is a 400, and internals never reach the client.
+app.setErrorHandler((error: any, req, reply) => {
+  if (error instanceof z.ZodError) {
+    return reply.code(400).send({
+      statusCode: 400,
+      error: 'Bad Request',
+      message: error.issues[0]?.message ?? 'Invalid request',
+    });
+  }
+  const status =
+    typeof error.statusCode === 'number' && error.statusCode >= 400 && error.statusCode < 500
+      ? error.statusCode
+      : 500;
+  if (status === 500) req.log.error(error);
+  return reply.code(status).send({
+    statusCode: status,
+    error: status === 500 ? 'Internal Server Error' : 'Request Error',
+    message: status === 500 ? 'Something went wrong' : error.message,
+  });
 });
 
 // Rate limiting for smoother experience and resource protection
@@ -45,10 +96,8 @@ await app.register(rateLimit, {
   max: 100, // Max requests per timeWindow
   timeWindow: '1 minute', // Time window for rate limiting
   cache: 10000, // Cache size for storing request counts
-  allowList: ['127.0.0.1'], // Whitelist localhost for development
-  redis: undefined, // Can be configured with Redis for distributed systems
   skipOnError: true, // Continue serving on rate limit errors
-  keyGenerator: (req) => req.ip, // Rate limit by IP address
+  keyGenerator: (req) => req.ip, // Rate limit by client IP (see trustProxy)
   errorResponseBuilder: (req, context) => ({
     statusCode: 429,
     error: 'Too Many Requests',
@@ -57,7 +106,49 @@ await app.register(rateLimit, {
   }),
 });
 
-await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024 } }); // 10MB
+await app.register(multipart, {
+  limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 10 }, // one CV, 10MB
+});
+
+const PDF_MAGIC = Buffer.from('%PDF-');
+const isPdf = (buf: Buffer) =>
+  buf.length > PDF_MAGIC.length && buf.subarray(0, 5).equals(PDF_MAGIC);
+
+/** Deletes CV files after their rows are gone; a storage failure is logged, not shown as a failed delete. */
+async function removeCvFiles(keys: string[], log: FastifyRequest['log']) {
+  if (keys.length === 0) return;
+  try {
+    await deleteCvObjects(keys);
+  } catch (err) {
+    log.error({ err, count: keys.length }, 'CV files left in storage after delete');
+  }
+}
+
+/** Deletes applications with their CVs, AI outputs and match rows; returns the CV storage keys. */
+async function deleteApplicationsCascade(
+  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  applicationIds: string[],
+): Promise<string[]> {
+  if (applicationIds.length === 0) return [];
+  const apps = await tx.application.findMany({
+    where: { id: { in: applicationIds } },
+    select: { jobId: true, candidateProfileId: true },
+  });
+  const cvs = await tx.cvDocument.findMany({
+    where: { applicationId: { in: applicationIds } },
+    select: { id: true, storageKey: true },
+  });
+  const cvIds = cvs.map((cv) => cv.id);
+  await tx.aiOutput.deleteMany({ where: { cvDocumentId: { in: cvIds } } });
+  await tx.cvDocument.deleteMany({ where: { id: { in: cvIds } } });
+  await tx.jobCandidateMatch.deleteMany({
+    where: {
+      OR: apps.map((a) => ({ jobId: a.jobId, candidateProfileId: a.candidateProfileId })),
+    },
+  });
+  await tx.application.deleteMany({ where: { id: { in: applicationIds } } });
+  return cvs.map((cv) => cv.storageKey);
+}
 
 app.get('/health', async () => ({ ok: true }));
 
@@ -82,14 +173,7 @@ const requireAuth = async (req: FastifyRequest, reply: FastifyReply) => {
       return reply.code(401).send({ message: 'Unauthorized: Missing token' });
     }
 
-    const token = authHeader.split(' ')[1];
-    // In production, verify JWT. for now, decode basic base64 token "userId:timestamp"
-    // Or just look up user by ID if token is just userId (for simple dev)
-    // The login generates: Buffer.from(`${userId}:${Date.now()}`).toString('base64')
-
-    const decoded = Buffer.from(token, 'base64').toString('utf-8');
-    const [userId] = decoded.split(':');
-
+    const userId = verifyAccessToken(authHeader.slice('Bearer '.length).trim());
     if (!userId) {
       return reply.code(401).send({ message: 'Unauthorized: Invalid token' });
     }
@@ -114,10 +198,41 @@ const requireAuth = async (req: FastifyRequest, reply: FastifyReply) => {
 
 // ========== AUTH ENDPOINTS ==========
 
-// Simple token generation (in production, use JWT)
-function generateToken(userId: string): string {
-  return Buffer.from(`${userId}:${Date.now()}`).toString('base64');
+const generateToken = signAccessToken;
+
+const BCRYPT_ROUNDS = 12;
+// Compared against when the email is unknown, so a login takes as long whether or not the account exists.
+const DUMMY_HASH = bcrypt.hashSync(randomPassword(), BCRYPT_ROUNDS);
+// Per-account lockout, independent of IP: 5 failed logins lock that email for 15 minutes.
+// shortcut: in-memory, so it resets on restart and is per instance; move to Redis if the API runs >1 instance.
+const LOGIN_MAX_FAILURES = 5;
+const LOGIN_LOCK_MS = 15 * 60 * 1000;
+const loginFailures = new Map<string, { count: number; firstAt: number }>();
+function loginLocked(email: string): boolean {
+  const f = loginFailures.get(email);
+  if (!f) return false;
+  if (Date.now() - f.firstAt > LOGIN_LOCK_MS) {
+    loginFailures.delete(email);
+    return false;
+  }
+  return f.count >= LOGIN_MAX_FAILURES;
 }
+function recordLoginFailure(email: string): void {
+  const f = loginFailures.get(email);
+  if (!f || Date.now() - f.firstAt > LOGIN_LOCK_MS) {
+    if (loginFailures.size > 50_000) loginFailures.clear(); // bound memory under a spraying attack
+    loginFailures.set(email, { count: 1, firstAt: Date.now() });
+  } else {
+    f.count++;
+  }
+}
+
+const emailField = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254)
+  .email('Invalid email address');
 
 app.post(
   '/auth/register',
@@ -132,9 +247,13 @@ app.post(
   async (req, reply) => {
     const body = z
       .object({
-        fullName: z.string().min(1, 'Full name is required'),
-        email: z.string().email('Invalid email address'),
-        password: z.string().min(6, 'Password must be at least 6 characters'),
+        fullName: z.string().trim().min(1, 'Full name is required').max(100),
+        email: emailField,
+        // bcrypt only reads the first 72 bytes, so longer passwords would be silently truncated.
+        password: z
+          .string()
+          .min(8, 'Password must be at least 8 characters')
+          .refine((p) => Buffer.byteLength(p) <= 72, 'Password must be at most 72 bytes'),
       })
       .parse(req.body);
 
@@ -152,33 +271,29 @@ app.post(
         });
       }
 
-      // Hash password
-      const hashedPassword = await bcrypt.hash(body.password, 10);
+      const hashedPassword = await bcrypt.hash(body.password, BCRYPT_ROUNDS);
 
-      // Create default organization for new user
-      const organization = await prisma.organization.create({
-        data: {
-          name: `${body.fullName}'s Organization`,
-        },
+      // Organization and user together, so a failure never leaves an orphan organization.
+      const user = await prisma.$transaction(async (tx) => {
+        const organization = await tx.organization.create({
+          data: { name: `${body.fullName}'s Organization` },
+        });
+        return tx.user.create({
+          data: {
+            fullName: body.fullName,
+            email: body.email,
+            passwordHash: hashedPassword,
+            organizationId: organization.id,
+          },
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            createdAt: true,
+          },
+        });
       });
 
-      // Create user
-      const user = await prisma.user.create({
-        data: {
-          fullName: body.fullName,
-          email: body.email,
-          passwordHash: hashedPassword,
-          organizationId: organization.id,
-        },
-        select: {
-          id: true,
-          fullName: true,
-          email: true,
-          createdAt: true,
-        },
-      });
-
-      // Generate token
       const accessToken = generateToken(user.id);
 
       return {
@@ -187,22 +302,10 @@ app.post(
       };
     } catch (error) {
       req.log.error(error);
-
-      // Better error message for debugging
-      if (error instanceof z.ZodError) {
-        return reply.code(400).send({
-          statusCode: 400,
-          error: 'Validation Error',
-          message: error.issues[0].message,
-          details: error.issues,
-        });
-      }
-
       return reply.code(500).send({
         statusCode: 500,
         error: 'Internal Server Error',
-        message:
-          error instanceof Error ? error.message : 'Failed to create user',
+        message: 'Failed to create user',
       });
     }
   },
@@ -221,8 +324,8 @@ app.post(
   async (req, reply) => {
     const body = z
       .object({
-        email: z.string().email('Invalid email address'),
-        password: z.string().min(1, 'Password is required'),
+        email: emailField,
+        password: z.string().min(1, 'Password is required').max(1024),
       })
       .parse(req.body);
 
@@ -241,21 +344,21 @@ app.post(
         },
       });
 
-      if (!user) {
-        return reply.code(401).send({
-          statusCode: 401,
-          error: 'Unauthorized',
-          message: 'Invalid email or password',
+      if (loginLocked(body.email)) {
+        return reply.code(429).send({
+          statusCode: 429,
+          error: 'Too Many Requests',
+          message: 'Too many failed logins for this account. Try again in 15 minutes.',
         });
       }
 
-      // Verify password
       const isPasswordValid = await bcrypt.compare(
         body.password,
-        user.passwordHash,
+        user?.passwordHash ?? DUMMY_HASH,
       );
 
-      if (!isPasswordValid) {
+      if (!user || !isPasswordValid) {
+        recordLoginFailure(body.email);
         return reply.code(401).send({
           statusCode: 401,
           error: 'Unauthorized',
@@ -296,18 +399,38 @@ app.post(
     },
   },
   async (req, reply) => {
+    // The email comes from a Google-signed ID token, never from the request body.
     const body = z
-      .object({
-        email: z.string().email('Invalid email address'),
-        name: z.string().min(1, 'Name is required'),
-        googleId: z.string().optional(),
-      })
+      .object({ idToken: z.string().min(1).max(4096) })
       .parse(req.body);
+
+    if (!process.env.GOOGLE_CLIENT_ID) {
+      return reply.code(503).send({
+        statusCode: 503,
+        error: 'Service Unavailable',
+        message: 'Google sign-in is not configured',
+      });
+    }
+
+    let google: Awaited<ReturnType<typeof verifyGoogleIdToken>>;
+    try {
+      google = await verifyGoogleIdToken(body.idToken);
+    } catch (error) {
+      req.log.error(error);
+      google = null;
+    }
+    if (!google) {
+      return reply.code(401).send({
+        statusCode: 401,
+        error: 'Unauthorized',
+        message: 'Invalid Google sign-in',
+      });
+    }
 
     try {
       // Find or create user with Google account
       let user = await prisma.user.findUnique({
-        where: { email: body.email },
+        where: { email: google.email },
         select: {
           id: true,
           fullName: true,
@@ -320,33 +443,31 @@ app.post(
 
       // If user doesn't exist, create new user
       if (!user) {
-        // Create default organization for new user
-        const organization = await prisma.organization.create({
-          data: {
-            name: `${body.name}'s Organization`,
-          },
-        });
+        const { email, name } = google;
+        // Unguessable password: this account signs in with Google only.
+        const hashedPassword = await bcrypt.hash(randomPassword(), BCRYPT_ROUNDS);
 
-        // Create user with a random password (they'll use Google to login)
-        const randomPassword = Math.random().toString(36).slice(-12);
-        const hashedPassword = await bcrypt.hash(randomPassword, 10);
-
-        user = await prisma.user.create({
-          data: {
-            fullName: body.name,
-            email: body.email,
-            passwordHash: hashedPassword,
-            organizationId: organization.id,
-            role: 'recruiter',
-          },
-          select: {
-            id: true,
-            fullName: true,
-            email: true,
-            role: true,
-            organizationId: true,
-            createdAt: true,
-          },
+        user = await prisma.$transaction(async (tx) => {
+          const organization = await tx.organization.create({
+            data: { name: `${name.slice(0, 100)}'s Organization` },
+          });
+          return tx.user.create({
+            data: {
+              fullName: name.slice(0, 100),
+              email,
+              passwordHash: hashedPassword,
+              organizationId: organization.id,
+              role: 'recruiter',
+            },
+            select: {
+              id: true,
+              fullName: true,
+              email: true,
+              role: true,
+              organizationId: true,
+              createdAt: true,
+            },
+          });
         });
       }
 
@@ -540,15 +661,15 @@ app.post('/jobs', {
   handler: async (req) => {
     const body = z
       .object({
-        title: z.string().min(2),
-        description: z.string().min(10),
-        department: z.string().optional(),
-        location: z.string().optional(),
-        employmentType: z.string().optional(),
+        title: z.string().min(2).max(200),
+        description: z.string().min(10).max(20000),
+        department: z.string().max(200).optional(),
+        location: z.string().max(200).optional(),
+        employmentType: z.string().max(50).optional(),
         status: z.enum(['OPEN', 'CLOSED', 'DRAFT']).optional(),
         requirements: z
           .object({
-            requiredSkills: z.array(z.string()).optional(),
+            requiredSkills: z.array(z.string().max(100)).max(100).optional(),
           })
           .optional(),
       })
@@ -588,15 +709,15 @@ app.patch('/jobs/:jobId', {
     const params = z.object({ jobId: z.string().uuid() }).parse(req.params);
     const body = z
       .object({
-        title: z.string().min(2).optional(),
-        description: z.string().min(10).optional(),
-        department: z.string().optional(),
-        location: z.string().optional(),
-        employmentType: z.string().optional(),
+        title: z.string().min(2).max(200).optional(),
+        description: z.string().min(10).max(20000).optional(),
+        department: z.string().max(200).optional(),
+        location: z.string().max(200).optional(),
+        employmentType: z.string().max(50).optional(),
         status: z.enum(['OPEN', 'CLOSED', 'DRAFT']).optional(),
         requirements: z
           .object({
-            requiredSkills: z.array(z.string()).optional(),
+            requiredSkills: z.array(z.string().max(100)).max(100).optional(),
           })
           .optional(),
       })
@@ -661,7 +782,7 @@ app.delete('/jobs/:jobId', {
     if (!exists) return reply.code(404).send({ message: 'Job not found' });
 
     try {
-      await prisma.$transaction(async (tx) => {
+      const storageKeys = await prisma.$transaction(async (tx) => {
         const applications = await tx.application.findMany({
           where: { jobId: params.jobId },
           select: {
@@ -670,54 +791,53 @@ app.delete('/jobs/:jobId', {
           },
         });
 
-        const appIds = applications.map((a) => a.id);
         const candidateIds = [
           ...new Set(applications.map((a) => a.candidateProfileId)),
         ];
 
+        const keys = await deleteApplicationsCascade(
+          tx,
+          applications.map((a) => a.id),
+        );
         await tx.jobCandidateMatch.deleteMany({
           where: { jobId: params.jobId },
         });
-
-        if (appIds.length > 0) {
-          const cvs = await tx.cvDocument.findMany({
-            where: { applicationId: { in: appIds } },
-            select: { id: true },
-          });
-          const cvIds = cvs.map((cv) => cv.id);
-
-          if (cvIds.length > 0) {
-            await tx.aiOutput.deleteMany({
-              where: { cvDocumentId: { in: cvIds } },
-            });
-
-            await tx.cvDocument.deleteMany({
-              where: { id: { in: cvIds } },
-            });
-          }
-
-          await tx.application.deleteMany({
-            where: { jobId: params.jobId },
-          });
-        }
 
         await tx.job.delete({
           where: { id: params.jobId },
         });
 
+        // Only candidates of this organization who now have no other applications.
         if (candidateIds.length > 0) {
+          const orphanWhere = {
+            id: { in: candidateIds },
+            organizationId: req.user.organizationId,
+            applications: { none: {} },
+          };
+          const orphans = await tx.candidateProfile.findMany({
+            where: orphanWhere,
+            select: { id: true },
+          });
+          const orphanIds = orphans.map((c) => c.id);
+          // A match row the worker wrote after its application was deleted would block the delete.
+          await tx.jobCandidateMatch.deleteMany({
+            where: { candidateProfileId: { in: orphanIds } },
+          });
           await tx.candidateProfile.deleteMany({
-            where: { id: { in: candidateIds } },
+            where: { id: { in: orphanIds } },
           });
         }
+        return keys;
       });
+
+      await removeCvFiles(storageKeys, req.log);
 
       return reply.send({
         message: 'Job, candidates, and all related data deleted successfully',
       });
     } catch (error) {
       req.log.error(error);
-      return reply.code(500).send({ message: 'Failed to delete job', error });
+      return reply.code(500).send({ message: 'Failed to delete job' });
     }
   },
 });
@@ -845,7 +965,10 @@ app.get(
 
       // Get all applications for this candidate
       const applications = await prisma.application.findMany({
-        where: { candidateProfileId: params.candidateId },
+        where: {
+          candidateProfileId: params.candidateId,
+          job: { organizationId: req.user.organizationId },
+        },
         include: {
           job: {
             select: { id: true, title: true, department: true, status: true },
@@ -933,10 +1056,7 @@ app.get(
       return reply.code(500).send({
         statusCode: 500,
         error: 'Internal Server Error',
-        message:
-          error instanceof Error
-            ? error.message
-            : 'Failed to fetch candidate details',
+        message: 'Failed to fetch candidate details',
       });
     }
   },
@@ -953,9 +1073,9 @@ app.post('/candidates', {
   handler: async (req) => {
     const body = z
       .object({
-        fullName: z.string().min(2),
-        email: z.string().email().optional(),
-        phone: z.string().optional(),
+        fullName: z.string().min(2).max(200),
+        email: z.string().max(254).email().optional(),
+        phone: z.string().max(50).optional(),
       })
       .parse(req.body);
 
@@ -980,14 +1100,17 @@ app.patch('/candidates/:candidateId', {
       .parse(req.params);
     const body = z
       .object({
-        fullName: z.string().min(2).optional(),
-        email: z.string().email().optional(),
-        phone: z.string().optional(),
+        fullName: z.string().min(2).max(200).optional(),
+        email: z.string().max(254).email().optional(),
+        phone: z.string().max(50).optional(),
       })
       .parse(req.body);
 
     const exists = await prisma.candidateProfile.findUnique({
-      where: { id: params.candidateId },
+      where: {
+        id: params.candidateId,
+        organizationId: req.user.organizationId,
+      },
     });
     if (!exists)
       return reply.code(404).send({ message: 'Candidate not found' });
@@ -1014,12 +1137,31 @@ app.delete('/candidates/:candidateId', {
       .parse(req.params);
 
     const exists = await prisma.candidateProfile.findUnique({
-      where: { id: params.candidateId },
+      where: {
+        id: params.candidateId,
+        organizationId: req.user.organizationId,
+      },
     });
     if (!exists)
       return reply.code(404).send({ message: 'Candidate not found' });
 
-    await prisma.candidateProfile.delete({ where: { id: params.candidateId } });
+    // The candidate's applications, CVs, AI outputs and match rows go with them.
+    const storageKeys = await prisma.$transaction(async (tx) => {
+      const apps = await tx.application.findMany({
+        where: { candidateProfileId: params.candidateId },
+        select: { id: true },
+      });
+      const keys = await deleteApplicationsCascade(
+        tx,
+        apps.map((a) => a.id),
+      );
+      await tx.jobCandidateMatch.deleteMany({
+        where: { candidateProfileId: params.candidateId },
+      });
+      await tx.candidateProfile.delete({ where: { id: params.candidateId } });
+      return keys;
+    });
+    await removeCvFiles(storageKeys, req.log);
     return { message: 'Candidate deleted successfully' };
   },
 });
@@ -1134,6 +1276,17 @@ app.post('/jobs/:jobId/applications', {
       .object({ candidateProfileId: z.string().uuid() })
       .parse(req.body);
 
+    // The candidate must belong to this organization too, or another org's candidate could be linked and read.
+    const candidate = await prisma.candidateProfile.findUnique({
+      where: {
+        id: body.candidateProfileId,
+        organizationId: req.user.organizationId,
+      },
+      select: { id: true },
+    });
+    if (!candidate)
+      return reply.code(404).send({ message: 'Candidate not found' });
+
     const application = await prisma.application.create({
       data: {
         jobId: params.jobId,
@@ -1211,7 +1364,10 @@ app.delete('/applications/:applicationId', {
     if (!exists)
       return reply.code(404).send({ message: 'Application not found' });
 
-    await prisma.application.delete({ where: { id: params.applicationId } });
+    const storageKeys = await prisma.$transaction((tx) =>
+      deleteApplicationsCascade(tx, [params.applicationId]),
+    );
+    await removeCvFiles(storageKeys, req.log);
     return { message: 'Application deleted successfully' };
   },
 });
@@ -1290,7 +1446,6 @@ app.get('/cvs/:cvId', { preHandler: requireAuth }, async (req, reply) => {
       id: true,
       status: true,
       mimeType: true,
-      storageKey: true,
       extractedText: true,
       createdAt: true,
       updatedAt: true,
@@ -1308,8 +1463,9 @@ app.get('/cvs/:cvId', { preHandler: requireAuth }, async (req, reply) => {
   if (!cv) return reply.code(404).send({ message: 'CV not found' });
 
   // Return with extractedText preview for detail view
+  const { extractedText: _fullText, ...rest } = cv;
   return {
-    ...cv,
+    ...rest,
     extractedTextPreview: cv.extractedText
       ? cv.extractedText.slice(0, 500)
       : null,
@@ -1366,8 +1522,7 @@ app.get(
     }
 
     try {
-      // Generate signed URL with inline disposition for preview
-      const url = await getPresignedDownloadUrl(cv.storageKey, 300); // 5 min expiry for preview
+      const url = await getPresignedDownloadUrl(cv.storageKey, 300, 'inline');
       return {
         url,
         expiresIn: 300,
@@ -1376,7 +1531,6 @@ app.get(
       app.log.error(error, 'Failed to generate presigned preview URL');
       return reply.code(500).send({
         message: 'Failed to generate preview URL',
-        error: error instanceof Error ? error.message : String(error),
       });
     }
   },
@@ -1410,17 +1564,16 @@ app.get(
     }
 
     try {
-      // Generate signed URL with attachment disposition for download
-      const url = await getPresignedDownloadUrl(cv.storageKey, 3600); // 1 hour expiry
+      // Short-lived: a leaked link stops working within minutes.
+      const url = await getPresignedDownloadUrl(cv.storageKey, 300, 'attachment');
       return {
         url,
-        expiresIn: 3600,
+        expiresIn: 300,
       };
     } catch (error) {
       app.log.error(error, 'Failed to generate presigned download URL');
       return reply.code(500).send({
         message: 'Failed to generate download URL',
-        error: error instanceof Error ? error.message : String(error),
       });
     }
   },
@@ -1499,18 +1652,30 @@ app.post('/applications/:applicationId/cv', {
     if (!file) return reply.code(400).send({ message: 'file is required' });
 
     const buf = await file.toBuffer();
-    const mime = file.mimetype;
+    // Checked by content, not by the client's file name or type.
+    if (!isPdf(buf)) {
+      return reply
+        .code(415)
+        .send({ message: 'Only PDF files are accepted' });
+    }
 
-    const storageKey = await putCvObject(buf, mime);
+    const storageKey = await putCvObject(buf);
 
-    const cv = await prisma.cvDocument.create({
-      data: {
-        applicationId: params.applicationId,
-        storageKey,
-        mimeType: mime,
-        status: 'UPLOADED',
-      },
-    });
+    let cv;
+    try {
+      cv = await prisma.cvDocument.create({
+        data: {
+          applicationId: params.applicationId,
+          storageKey,
+          mimeType: 'application/pdf',
+          status: 'UPLOADED',
+        },
+      });
+    } catch (error) {
+      // No row points at the file, so remove it rather than leave a CV in storage.
+      await removeCvFiles([storageKey], req.log);
+      throw error;
+    }
 
     // enqueue processing
     await cvQueue.add('CV_PROCESS', { cvDocumentId: cv.id });
@@ -1541,10 +1706,11 @@ app.delete('/cvs/:cvId', {
     });
     if (!cv) return reply.code(404).send({ message: 'CV not found' });
 
-    // TODO: Delete from MinIO/S3 if needed
-    // await deleteObjectFromS3(cv.storageKey);
-
-    await prisma.cvDocument.delete({ where: { id: params.cvId } });
+    await prisma.$transaction([
+      prisma.aiOutput.deleteMany({ where: { cvDocumentId: params.cvId } }),
+      prisma.cvDocument.delete({ where: { id: params.cvId } }),
+    ]);
+    await removeCvFiles([cv.storageKey], req.log);
     return { message: 'CV deleted successfully' };
   },
 });
@@ -1695,10 +1861,8 @@ app.get(
 
       return { data: result };
     } catch (error) {
-      console.error('Error in /jobs/:jobId/candidates:', error);
-      reply
-        .status(500)
-        .send({ error: 'Internal server error', details: error.message });
+      req.log.error(error, 'Error in /jobs/:jobId/candidates');
+      return reply.status(500).send({ error: 'Internal server error' });
     }
   },
 );
