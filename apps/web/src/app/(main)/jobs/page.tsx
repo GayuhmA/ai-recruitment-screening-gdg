@@ -37,6 +37,7 @@ import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Sidebar } from '@/components/layout/sidebar';
 import { useJobs, useCreateJob } from '@/hooks/useJobs';
+import { WeightsEditor, DEFAULT_WEIGHTS } from '@/components/features/holistic-score';
 import { JobStatus } from '@/types/api';
 import { format } from 'date-fns';
 
@@ -54,6 +55,7 @@ export default function JobsPage() {
     department: '',
     description: '',
     requiredSkills: [] as string[],
+    scoringWeights: DEFAULT_WEIGHTS,
   });
   const [newSkill, setNewSkill] = useState('');
 
@@ -130,6 +132,7 @@ export default function JobsPage() {
         requirements: {
           requiredSkills: formData.requiredSkills,
         },
+        scoringWeights: formData.scoringWeights,
       } as any);
 
       setFormData({
@@ -137,6 +140,7 @@ export default function JobsPage() {
         department: '',
         description: '',
         requiredSkills: [],
+        scoringWeights: DEFAULT_WEIGHTS,
       });
       setNewSkill('');
       setIsCreateDialogOpen(false);
@@ -347,6 +351,11 @@ export default function JobsPage() {
                     </div>
                   )}
                 </div>
+                <WeightsEditor
+                  value={formData.scoringWeights}
+                  onChange={(scoringWeights) => setFormData((prev) => ({ ...prev, scoringWeights }))}
+                  disabled={createJobMutation.isPending}
+                />
               </div>
               <DialogFooter>
                 <Button

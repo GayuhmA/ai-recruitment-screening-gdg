@@ -72,6 +72,8 @@ model Job {
   status         String   @default("OPEN") // OPEN, CLOSED, DRAFT
   description    String
   requirements   Json?    // optional structured requirements later
+  scoringWeights Json?    // { skills, experience, cvQuality, marketFit }; null = defaults
+  marketInsight  Json?    // Gemini + Google Search summary of current listings for this role
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -157,6 +159,7 @@ model JobCandidateMatch {
   missingSkills   Json?    // string[]
   explanation     String?
   aiExplanation   String?  // AI-generated matching explanation
+  breakdown       Json?    // holistic assessment: per-component scores, evidence quotes, insights, weights
   updatedAt       DateTime @updatedAt
 
   job       Job @relation(fields: [jobId], references: [id])

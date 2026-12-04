@@ -32,6 +32,7 @@ import type {
   CvAiAnalysisResponse,
   JobMatchesResponse,
   JobCandidateRankingsResponse,
+  MarketInsight,
   SearchParams,
   ApplicationFilterParams,
   CvFilterParams,
@@ -528,6 +529,9 @@ export const jobsAPI = {
 
   async getCandidates(jobId: string, params?: { limit?: number; cursor?: string }): Promise<JobCandidateRankingsResponse> {
     return httpClient.get(`/jobs/${jobId}/candidates`, params as any);
+  },
+  async refreshMarketInsight(jobId: string): Promise<MarketInsight> {
+    return httpClient.post(`/jobs/${jobId}/market-insight`, {});
   },
 };
 

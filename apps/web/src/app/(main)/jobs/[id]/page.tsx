@@ -61,6 +61,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useRef, useMemo } from 'react';
 import { Sidebar } from '@/components/layout/sidebar';
 import { useJob, useJobCandidates, useUpdateJob, useDeleteJob } from '@/hooks/useJobs';
+import { WeightsEditor, MarketInsightCard, DEFAULT_WEIGHTS } from '@/components/features/holistic-score';
 import { useUploadCV } from '@/hooks/useCVs';
 import { JobStatus } from '@/types/api';
 import { format } from 'date-fns';
@@ -156,6 +157,7 @@ export default function JobDetailPage({
     description: '',
     status: JobStatus.OPEN as JobStatus,
     requiredSkills: [] as string[],
+    scoringWeights: DEFAULT_WEIGHTS,
   });
   const [newSkill, setNewSkill] = useState('');
 
@@ -399,6 +401,7 @@ export default function JobDetailPage({
       description: job.description,
       status: job.status || JobStatus.OPEN,
       requiredSkills: job.requiredSkills || [],
+      scoringWeights: job.scoringWeights ?? DEFAULT_WEIGHTS,
     });
     setNewSkill('');
     setIsEditDialogOpen(true);
@@ -419,6 +422,7 @@ export default function JobDetailPage({
           requirements: {
             requiredSkills: editForm.requiredSkills,
           },
+          scoringWeights: editForm.scoringWeights,
         },
       });
       setIsEditDialogOpen(false);
@@ -922,6 +926,11 @@ export default function JobDetailPage({
                               </div>
                             )}
                           </div>
+                        <WeightsEditor
+                          value={editForm.scoringWeights}
+                          onChange={(scoringWeights) => setEditForm((prev) => ({ ...prev, scoringWeights }))}
+                          disabled={isUpdating}
+                        />
                         </div>
                         <DialogFooter className="gap-2">
                           <Button
@@ -974,6 +983,9 @@ export default function JobDetailPage({
                     ))}
                   </div>
                 )}
+                <div className="mt-6 border-t border-zinc-800 pt-4">
+                  <MarketInsightCard jobId={job.id} insight={job.marketInsight} />
+                </div>
               </CardContent>
             </Card>
 
@@ -1139,6 +1151,11 @@ export default function JobDetailPage({
                                     {item.matchScore}%
                                   </span>
                                 </div>
+                              )}
+                              {item.breakdown?.insights?.[0] && (
+                                <p className="mt-1 max-w-xs text-xs text-zinc-500 line-clamp-2" title={item.breakdown.insights.join('\n')}>
+                                  {item.breakdown.insights[0]}
+                                </p>
                               )}
                             </TableCell>
                             <TableCell>
@@ -1349,6 +1366,11 @@ export default function JobDetailPage({
                   </div>
                 )}
               </div>
+              <WeightsEditor
+                value={editForm.scoringWeights}
+                onChange={(scoringWeights) => setEditForm((prev) => ({ ...prev, scoringWeights }))}
+                disabled={isUpdating}
+              />
             </div>
             <DialogFooter>
               <Button

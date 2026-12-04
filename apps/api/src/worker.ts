@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { Worker } from 'bullmq';
+import { Prisma } from '@prisma/client';
 import { prisma } from './lib/db.js';
 import { getConnection } from './lib/bullmq.js';
 import {
@@ -12,6 +13,8 @@ import {
   performSmartMatching,
 } from './ai/smart-matcher.js';
 import { getObjectBuffer } from './lib/s3.js';
+import { assessCandidate, refreshMarketInsight, type MarketInsight } from './ai/holistic.js';
+import { resolveWeights, weightedScore, type Breakdown } from './ai/scoring.js';
 import { extractTextFromPdf } from './lib/pdf.js';
 
 const FAIL_MESSAGES: Record<ReturnType<typeof classifyFailReason>, string> = {
@@ -100,6 +103,8 @@ async function getJobDetails(jobId: string) {
       department: true,
       description: true,
       requirements: true,
+      scoringWeights: true,
+      marketInsight: true,
     },
   });
 
@@ -112,6 +117,8 @@ async function getJobDetails(jobId: string) {
     department: job.department || 'General',
     description: job.description,
     requiredSkills: getJobSkillsFromRequirements(job.requirements),
+    scoringWeights: job.scoringWeights,
+    marketInsight: job.marketInsight as MarketInsight | null,
   };
 }
 
@@ -313,6 +320,27 @@ new Worker(
             : 0;
       }
 
+      // 7. Holistic assessment: skills, related experience, how the CV is written, market fit.
+      // Its weighted score replaces the skill-only score; on failure the skill score stands.
+      let breakdown: Breakdown | undefined;
+      if (!usedFallback) {
+        try {
+          const market =
+            jobDetails.marketInsight ?? (await refreshMarketInsight(app.jobId));
+          const assessment = await assessCandidate(extractedText, jobDetails, market);
+          const weights = resolveWeights(jobDetails.scoringWeights);
+          breakdown = { ...assessment, weights };
+          matchScore = weightedScore(assessment.components, weights);
+          matchExplanation = assessment.summary || matchExplanation;
+          console.log(`✅ Holistic assessment: ${matchScore}%`);
+        } catch (assessError) {
+          console.warn(
+            '⚠️ Holistic assessment failed, keeping the skill score:',
+            assessError instanceof Error ? assessError.message : assessError,
+          );
+        }
+      }
+
       // Store match result with AI explanation
       await prisma.jobCandidateMatch.upsert({
         where: {
@@ -328,16 +356,18 @@ new Worker(
           matchedSkills,
           missingSkills,
           aiExplanation: matchExplanation,
+          breakdown,
         },
         update: {
           score: matchScore,
           matchedSkills,
           missingSkills,
           aiExplanation: matchExplanation,
+          breakdown: breakdown ?? Prisma.DbNull,
         },
       });
 
-      // 7. Mark as done
+      // 8. Mark as done
       await prisma.cvDocument.update({
         where: { id: cvDocumentId },
         data: { status: 'AI_DONE' },
@@ -368,7 +398,13 @@ new Worker(
       throw err;
     }
   },
-  { connection: getConnection() },
+  {
+    connection: getConnection(),
+    // Idle cost control for Upstash's 500k commands/month: an empty queue blocks up to 5 min per poll
+    // instead of 5 s, and stalled jobs are checked every 5 min instead of 30 s. A new job still wakes it at once.
+    drainDelay: 300,
+    stalledInterval: 300_000,
+  },
 );
 
 console.log('✅ Worker started. Waiting for jobs in queue: cv-processing');

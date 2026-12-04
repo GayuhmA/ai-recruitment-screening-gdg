@@ -5,7 +5,14 @@ import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import cors from '@fastify/cors';
 import { z } from 'zod';
-import bcrypt from 'bcryptjs';
+import { Prisma } from '@prisma/client';
+import { refreshMarketInsight } from './ai/holistic.js';
+import { COMPONENTS, resolveWeights, weightedScore, type Breakdown } from './ai/scoring.js';
+import {
+  hashPassword,
+  verifyPassword,
+  dummyPasswordHash,
+} from './lib/password.js';
 
 // Early logging for debugging Railway deployment
 console.log('=== SERVER STARTING ===');
@@ -151,6 +158,8 @@ async function deleteApplicationsCascade(
 }
 
 app.get('/health', async () => ({ ok: true }));
+// The keep-awake schedule (Upstash QStash, every 10 min) sends POST; Render's free plan sleeps after 15 idle minutes.
+app.post('/health', async () => ({ ok: true }));
 
 // Auth middleware type definition
 interface AuthUser {
@@ -200,9 +209,6 @@ const requireAuth = async (req: FastifyRequest, reply: FastifyReply) => {
 
 const generateToken = signAccessToken;
 
-const BCRYPT_ROUNDS = 12;
-// Compared against when the email is unknown, so a login takes as long whether or not the account exists.
-const DUMMY_HASH = bcrypt.hashSync(randomPassword(), BCRYPT_ROUNDS);
 // Per-account lockout, independent of IP: 5 failed logins lock that email for 15 minutes.
 // shortcut: in-memory, so it resets on restart and is per instance; move to Redis if the API runs >1 instance.
 const LOGIN_MAX_FAILURES = 5;
@@ -249,11 +255,10 @@ app.post(
       .object({
         fullName: z.string().trim().min(1, 'Full name is required').max(100),
         email: emailField,
-        // bcrypt only reads the first 72 bytes, so longer passwords would be silently truncated.
         password: z
           .string()
           .min(8, 'Password must be at least 8 characters')
-          .refine((p) => Buffer.byteLength(p) <= 72, 'Password must be at most 72 bytes'),
+          .max(256, 'Password must be at most 256 characters'),
       })
       .parse(req.body);
 
@@ -271,7 +276,7 @@ app.post(
         });
       }
 
-      const hashedPassword = await bcrypt.hash(body.password, BCRYPT_ROUNDS);
+      const hashedPassword = await hashPassword(body.password);
 
       // Organization and user together, so a failure never leaves an orphan organization.
       const user = await prisma.$transaction(async (tx) => {
@@ -352,9 +357,9 @@ app.post(
         });
       }
 
-      const isPasswordValid = await bcrypt.compare(
+      const { ok: isPasswordValid, needsRehash } = await verifyPassword(
         body.password,
-        user?.passwordHash ?? DUMMY_HASH,
+        user?.passwordHash ?? (await dummyPasswordHash()),
       );
 
       if (!user || !isPasswordValid) {
@@ -364,6 +369,15 @@ app.post(
           error: 'Unauthorized',
           message: 'Invalid email or password',
         });
+      }
+
+      if (needsRehash) {
+        // Old bcrypt hash: upgrade to argon2 now that the plain password is known; a failure only delays it.
+        hashPassword(body.password)
+          .then((passwordHash) =>
+            prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+          )
+          .catch((err) => req.log.error(err, 'password rehash failed'));
       }
 
       // Generate token
@@ -445,7 +459,7 @@ app.post(
       if (!user) {
         const { email, name } = google;
         // Unguessable password: this account signs in with Google only.
-        const hashedPassword = await bcrypt.hash(randomPassword(), BCRYPT_ROUNDS);
+        const hashedPassword = await hashPassword(randomPassword());
 
         user = await prisma.$transaction(async (tx) => {
           const organization = await tx.organization.create({
@@ -620,6 +634,8 @@ app.get('/jobs/:jobId', { preHandler: requireAuth }, async (req, reply) => {
       employmentType: true,
       status: true,
       requirements: true,
+      scoringWeights: true,
+      marketInsight: true,
       createdAt: true,
       updatedAt: true,
       _count: {
@@ -643,12 +659,39 @@ app.get('/jobs/:jobId', { preHandler: requireAuth }, async (req, reply) => {
   return {
     ...job,
     requiredSkills: requirements?.requiredSkills || [],
+    scoringWeights: resolveWeights(job.scoringWeights),
     _count: {
       ...job._count,
       hired: hiredCount,
     },
   };
 });
+
+// Regenerate the market reference now (the recruiter pressed "refresh", or the background run failed).
+app.post('/jobs/:jobId/market-insight', {
+  preHandler: requireAuth,
+  config: { rateLimit: { max: 5, timeWindow: '1 minute' } },
+  handler: async (req, reply) => {
+    const params = z.object({ jobId: z.string().uuid() }).parse(req.params);
+    const job = await prisma.job.findUnique({
+      where: { id: params.jobId, organizationId: req.user.organizationId },
+      select: { id: true },
+    });
+    if (!job) return reply.code(404).send({ message: 'Job not found' });
+    const insight = await refreshMarketInsight(job.id);
+    if (!insight) {
+      return reply.code(502).send({ message: 'Market reference is unavailable right now, try again later' });
+    }
+    return insight;
+  },
+});
+
+const scoringWeightsField = z
+  .object(Object.fromEntries(COMPONENTS.map((c) => [c, z.number().int().min(0).max(100)])) as Record<
+    (typeof COMPONENTS)[number],
+    z.ZodNumber
+  >)
+  .refine((w) => COMPONENTS.some((c) => w[c] > 0), 'At least one scoring weight must be above 0');
 
 app.post('/jobs', {
   preHandler: requireAuth,
@@ -672,6 +715,7 @@ app.post('/jobs', {
             requiredSkills: z.array(z.string().max(100)).max(100).optional(),
           })
           .optional(),
+        scoringWeights: scoringWeightsField.optional(),
       })
       .parse(req.body);
 
@@ -691,8 +735,11 @@ app.post('/jobs', {
         employmentType: body.employmentType,
         status: body.status || 'OPEN',
         requirements,
+        scoringWeights: body.scoringWeights,
       },
     });
+    // Background: a grounded search takes 5-15 s, so job creation does not wait for it.
+    void refreshMarketInsight(job.id);
     return job;
   },
 });
@@ -720,6 +767,7 @@ app.patch('/jobs/:jobId', {
             requiredSkills: z.array(z.string().max(100)).max(100).optional(),
           })
           .optional(),
+        scoringWeights: scoringWeightsField.optional(),
       })
       .parse(req.body);
 
@@ -745,11 +793,38 @@ app.patch('/jobs/:jobId', {
         requiredSkills: body.requirements.requiredSkills ?? [],
       };
     }
+    if (body.scoringWeights) updateData.scoringWeights = body.scoringWeights;
+    const roleChanged =
+      (body.title !== undefined && body.title !== exists.title) ||
+      (body.description !== undefined && body.description !== exists.description) ||
+      (body.location !== undefined && body.location !== exists.location);
+    if (roleChanged) updateData.marketInsight = Prisma.DbNull;
 
     const job = await prisma.job.update({
       where: { id: params.jobId },
       data: updateData,
     });
+
+    if (body.scoringWeights) {
+      // Re-weight existing results from their stored component scores: no AI call needed.
+      const matches = await prisma.jobCandidateMatch.findMany({
+        where: { jobId: params.jobId, breakdown: { not: Prisma.DbNull } },
+        select: { id: true, breakdown: true },
+      });
+      await prisma.$transaction(
+        matches.map((m) => {
+          const b = m.breakdown as unknown as Breakdown;
+          return prisma.jobCandidateMatch.update({
+            where: { id: m.id },
+            data: {
+              score: weightedScore(b.components, body.scoringWeights!),
+              breakdown: { ...b, weights: body.scoringWeights! },
+            },
+          });
+        }),
+      );
+    }
+    if (roleChanged) void refreshMarketInsight(params.jobId);
     return job;
   },
 });
@@ -995,6 +1070,8 @@ app.get(
           score: true,
           matchedSkills: true,
           missingSkills: true,
+          aiExplanation: true,
+          breakdown: true,
         },
       });
 
@@ -1040,6 +1117,8 @@ app.get(
           matchScore: match?.score ?? 0,
           matchedSkills: (match?.matchedSkills as string[]) ?? [],
           missingSkills: (match?.missingSkills as string[]) ?? [],
+          aiExplanation: match?.aiExplanation ?? null,
+          breakdown: match?.breakdown ?? null,
         };
       });
 
@@ -1820,6 +1899,7 @@ app.get(
           matchedSkills: true,
           missingSkills: true,
           aiExplanation: true,
+          breakdown: true,
         },
       });
 
@@ -1846,6 +1926,7 @@ app.get(
           matchedSkills: match?.matchedSkills ?? [],
           missingSkills: match?.missingSkills ?? [],
           aiExplanation: match?.aiExplanation ?? null,
+          breakdown: match?.breakdown ?? null,
           cvStatus: cvStatus,
         };
       });

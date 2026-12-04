@@ -28,6 +28,13 @@ export function useJob(jobId: string | undefined) {
     queryKey: queryKeys.jobs.detail(jobId!),
     queryFn: () => api.jobs.get(jobId!),
     enabled: !!jobId, // Only fetch if jobId exists
+    // The market reference is generated in the background after a job is created or edited: poll briefly for it.
+    refetchInterval: (query) => {
+      const job = query.state.data;
+      return job && !job.marketInsight && Date.now() - new Date(job.updatedAt).getTime() < 90_000
+        ? 5000
+        : false;
+    },
   });
 }
 

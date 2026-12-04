@@ -64,6 +64,38 @@ export interface User {
   createdAt: string;
 }
 
+export interface ScoringWeights {
+  skills: number;
+  experience: number;
+  cvQuality: number;
+  marketFit: number;
+}
+
+export interface MarketInsight {
+  summary: string;
+  typicalQualifications: string[];
+  commonSkills: string[];
+  typicalExperience: string;
+  sources: Array<{ title: string; url: string }>;
+  searchQueries: string[];
+  grounded?: boolean;
+  generatedAt: string;
+}
+
+export interface ScoreComponent {
+  score: number;
+  rationale: string;
+  evidence: string[];
+}
+
+/** Holistic assessment behind a match score. */
+export interface ScoreBreakdown {
+  components: Record<keyof ScoringWeights, ScoreComponent>;
+  insights: string[];
+  summary: string;
+  weights: ScoringWeights;
+}
+
 export interface Job {
   id: string;
   organizationId: string;
@@ -78,6 +110,8 @@ export interface Job {
     education?: string;
     location?: string;
   } | null;
+  scoringWeights?: ScoringWeights;
+  marketInsight?: MarketInsight | null;
   createdAt: string;
   updatedAt: string;
   _count?: {
@@ -113,6 +147,8 @@ export interface Application {
   matchScore: number;
   matchedSkills?: string[];
   missingSkills?: string[];
+  aiExplanation?: string | null;
+  breakdown?: ScoreBreakdown | null;
   createdAt: string;
   updatedAt: string;
   job?: Job;
@@ -170,6 +206,7 @@ export interface CreateJobRequest {
     education?: string;
     location?: string;
   };
+  scoringWeights?: ScoringWeights;
 }
 
 export interface UpdateJobRequest {
@@ -183,6 +220,7 @@ export interface UpdateJobRequest {
     education?: string;
     location?: string;
   };
+  scoringWeights?: ScoringWeights;
 }
 
 export interface CreateCandidateRequest {
@@ -273,6 +311,7 @@ export interface JobCandidateRanking {
   matchedSkills: string[];
   missingSkills: string[];
   aiExplanation: string | null;
+  breakdown?: ScoreBreakdown | null;
   cvStatus?: CvStatus;
 }
 

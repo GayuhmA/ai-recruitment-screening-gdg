@@ -37,20 +37,20 @@ WORKDIR /app
 COPY package*.json ./
 COPY apps/api/package*.json ./apps/api/
 
-# Install production dependencies only
-RUN npm install --production
+# Install production dependencies only (the prisma CLI is one, so start.sh never downloads it)
+RUN npm install --omit=dev
 
-# Copy Prisma schema and generated client from builder
+# Generate the Prisma Client at build time: generate needs only the schema, not DATABASE_URL.
+# Doing it here instead of at every start cut ~30 s from each cold start on Render's free plan.
 COPY apps/api/prisma ./apps/api/prisma
+RUN cd apps/api && npx prisma generate
+
 COPY apps/api/start.sh ./apps/api/start.sh
+COPY apps/api/scripts ./apps/api/scripts
 COPY --from=builder /app/apps/api/dist ./apps/api/dist
 
 # Make start script executable
 RUN chmod +x ./apps/api/start.sh
-
-# NOTE: Do NOT run prisma generate here!
-# Railway injects DATABASE_URL only at runtime, not build time
-# Prisma Client will be generated when container starts
 
 # Expose port
 EXPOSE 3000

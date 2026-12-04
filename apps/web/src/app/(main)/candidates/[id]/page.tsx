@@ -31,6 +31,7 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { MatchScoreRing } from '@/components/features/match-score-ring';
+import { ScoreBreakdownView } from '@/components/features/holistic-score';
 import { useState, useEffect } from 'react';
 import { Sidebar } from '@/components/layout/sidebar';
 import { useCandidate } from '@/hooks/useCandidates';
@@ -504,7 +505,13 @@ export default function CandidateDetailPage({
                       AI Reasoning
                     </CardTitle>
                   </CardHeader>
-                  <CardContent>
+                  <CardContent className="space-y-4">
+                    {primaryApplication?.aiExplanation && (
+                      <p className="text-sm text-zinc-300 leading-relaxed">{primaryApplication.aiExplanation}</p>
+                    )}
+                    {primaryApplication?.breakdown ? (
+                      <ScoreBreakdownView breakdown={primaryApplication.breakdown} />
+                    ) : (
                     <div className="p-4 rounded-lg bg-zinc-800/50 border border-zinc-700">
                       <p className="text-sm text-zinc-300 leading-relaxed italic">
                         &quot;Based on the candidate's profile, they have a{' '}
@@ -516,6 +523,7 @@ export default function CandidateDetailPage({
                         &quot;
                       </p>
                     </div>
+                    )}
                   </CardContent>
                 </Card>
 
