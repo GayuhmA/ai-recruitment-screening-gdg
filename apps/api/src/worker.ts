@@ -6,6 +6,7 @@ import { getConnection } from './lib/bullmq.js';
 import {
   parseCvWithAI,
   parseCvFallback,
+  candidateIdentity,
   type CvProfile,
 } from './ai/cv-parser.js';
 import {
@@ -258,6 +259,19 @@ new Worker(
       const app = cv?.application;
       if (!app) {
         throw new Error('Application not found for this CV');
+      }
+
+      // The upload form only knows the file name. A profile without a real email was made by that form,
+      // so the CV is its source; a recruiter-entered email marks a profile the CV must not overwrite.
+      const identity = candidateIdentity(extractedText, cvProfile, usedFallback);
+      if (identity.fullName || identity.email) {
+        await prisma.candidateProfile.updateMany({
+          where: {
+            id: app.candidateProfileId,
+            OR: [{ email: null }, { email: { endsWith: '@processing.local' } }],
+          },
+          data: identity,
+        });
       }
 
       const jobDetails = await getJobDetails(app.jobId);

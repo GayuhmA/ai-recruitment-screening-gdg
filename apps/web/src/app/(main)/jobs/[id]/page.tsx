@@ -299,14 +299,11 @@ export default function JobDetailPage({
         try {
           updateFileStatus(i, { progress: 20 });
 
-          // Create candidate profile first
+          // Create candidate profile first; the worker swaps this file-name placeholder for the name and email in the CV
           const candidateName = fileStatus.file.name
             .replace('.pdf', '')
             .replace(/[_-]/g, ' ');
-          const candidate = await api.candidates.create({
-            fullName: candidateName,
-            email: `pending-${Date.now()}@processing.local`,
-          });
+          const candidate = await api.candidates.create({ fullName: candidateName });
 
           updateFileStatus(i, { progress: 40 });
 

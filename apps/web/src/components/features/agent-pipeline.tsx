@@ -177,7 +177,8 @@ export function AgentPipeline({ cvId, compact = false }: { cvId: string; compact
   }, [count, run?.status]);
 
   if (!run) {
-    if (data && data.status !== 'UPLOADED' && data.status !== 'TEXT_EXTRACTED') {
+    if (!data) return compact ? null : <p className="text-sm text-zinc-500">Loading the AI run…</p>;
+    if (data.status !== 'UPLOADED' && data.status !== 'TEXT_EXTRACTED') {
       return compact ? null : (
         <p className="text-sm text-zinc-500">This CV was scored before live multi-agent runs were recorded.</p>
       );
