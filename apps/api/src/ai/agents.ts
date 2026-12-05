@@ -1,7 +1,8 @@
 /**
  * Multi-agent CV scoring, ported from the cv-screen-agents research repo (LangGraph there, plain async here):
  * planner (criteria, once per job) → one scorer per criterion, in parallel → verifier (code: are the quotes
- * really in the CV?) → judge (do the scores match their evidence?), which can send a criterion back.
+ * really in the CV?) → review panel (reflection: three critics in different roles review the scores once, against
+ * one goal) → judge (do the scores match their evidence? which critiques hold?), which can send a criterion back.
  * Every worker that ran ends with exactly one "stopped" event carrying a StopReason, so a recruiter can watch
  * the run live and see why it stopped.
  */
@@ -21,8 +22,8 @@ export type { CriterionResult };
 
 export type AgentEvent = {
   t: number; // seconds since the run started
-  worker: string; // extract, parser, planner, market, scorer:<id>, verifier, judge, summary, skills, pipeline
-  status: 'running' | 'scored' | 'passed' | 'rejected' | 'stopped';
+  worker: string; // extract, parser, planner, market, scorer:<id>, verifier, critic:<role>, judge, summary, skills, pipeline
+  status: 'running' | 'scored' | 'passed' | 'rejected' | 'critique' | 'stopped';
   reason?: StopReason;
   target?: string;
   retry?: number;
@@ -173,9 +174,59 @@ const scorerSchema: Schema = {
   required: ['score', 'evidence', 'reasoning'],
 };
 
+/** The review panel: same goal, different roles. Each critic only flags; the judge decides what is sent back. */
+export const CRITICS = [
+  {
+    id: 'hiring_manager', title: 'Hiring manager',
+    role: 'the hiring manager who owns this role',
+    lens: `Will this person do the job described? Flag scores that ignore what the role needs day to day (seniority,
+scope, domain), e.g. a high score for a skill the CV shows only at a far lower level than the job asks for.`,
+  },
+  {
+    id: 'tech_lead', title: 'Tech lead',
+    role: 'a senior practitioner in this field',
+    lens: `Is the evidence deep enough? Flag scores raised by keyword lists, course names or tool names with no work that
+used them, and scores held down although the CV shows equivalent or transferable work.`,
+  },
+  {
+    id: 'fairness', title: 'Fair-hiring reviewer',
+    role: 'a fair-hiring reviewer',
+    lens: `Is each score about the job? Flag scores that lean on things unrelated to doing it: school or employer prestige,
+career gaps, age, gender, religion, ethnicity, location, photo, or CV design (for the CV-quality criterion substance
+counts, not looks).`,
+  },
+] as const;
+
+const critic = (c: (typeof CRITICS)[number]) => `You are ${c.role}. Another model scored one CV against a job, one
+score per criterion (1-5, with quotes). Goal: decide fairly whether this candidate should be interviewed for this job.
+${c.lens}
+${UNTRUSTED}
+Do not rescore. Check every score from your angle and raise an issue for each criterion whose score is too high or
+too low for what the CV actually shows: the exact criterionId and one sentence the scorer can act on, pointing at the CV.
+Be a real critic: a 5 needs strong, direct evidence of work done, not a mention. Return no issues only when every score
+holds up. A judge decides which issues stand. Also return note: one sentence, your overall view. Write in the job
+description's language.`;
+
+const critiqueSchema: Schema = {
+  type: SchemaType.OBJECT,
+  properties: {
+    issues: {
+      type: SchemaType.ARRAY,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: { criterionId: { type: SchemaType.STRING }, feedback: { type: SchemaType.STRING } },
+        required: ['criterionId', 'feedback'],
+      },
+    },
+    note: { type: SchemaType.STRING },
+  },
+  required: ['issues', 'note'],
+};
+
 const JUDGE = `You check the scores another model gave one CV, one per criterion. You do not rescore from scratch.
 Reject a criterion only when its score does not match its own evidence (too high or too low for what the quotes show),
-or its evidence belongs to a different criterion. Return accept = true when nothing needs fixing; otherwise accept = false
+or its evidence belongs to a different criterion. A REVIEW PANEL of reviewers in other roles may have raised concerns:
+adopt one as a rejection only when the scores and their quotes support it, and say so in the feedback; ignore the rest. Return accept = true when nothing needs fixing; otherwise accept = false
 and one rejection per criterion to fix: the exact criterionId and one sentence of feedback the scorer can act on.
 Also return, in the job description's language: summary, two sentences on overall fit; insights, 2-5 short, specific
 observations a recruiter should know (e.g. "Matches only 2 of 6 required skills, but has 4 years in the same field").`;
@@ -199,6 +250,7 @@ const judgeSchema: Schema = {
 };
 
 type Score = { score: number; evidence: string[]; reasoning: string };
+type Critique = { issues: Array<{ criterionId: string; feedback: string }>; note: string };
 type Verdict = { accept: boolean; rejections: Array<{ criterionId: string; feedback: string }>; summary: string; insights: string[] };
 
 // Models swap typographic quotes and dashes for plain ones when copying; case and spacing are not evidence.
@@ -297,11 +349,32 @@ export async function runAgents(input: {
     emit({ worker, status: 'scored', score: s.score, detail: s.evidence[0] });
   }
 
+  const list = criteria.map((c) => `- ${c.id}: ${c.name} (evidence: ${c.evidenceHint})`).join('\n');
+  const jobText = `JOB\n${input.job.title}\n${input.job.description.slice(0, 4000)}`;
+  const given = () => ids.map((id) => JSON.stringify({ criterionId: id, ...scores[id] })).join('\n');
+
+  /** Reflection: each critic reviews the verified scores in parallel; returns the concerns for the judge. */
+  async function review(): Promise<string> {
+    const user = `${jobText}\n\nCRITERIA\n${list}\n\nSCORES\n${given()}\n\nCV TEXT\n"""\n${cv}\n"""`;
+    const lines = await Promise.all(CRITICS.map(async (c) => {
+      const worker = `critic:${c.id}`;
+      emit({ worker, status: 'running' });
+      const r = await call<Critique>(worker, critic(c), user, critiqueSchema);
+      if (!r) return [];
+      const issues = (r.issues ?? []).filter((i) => ids.includes(i.criterionId) && typeof i.feedback === 'string');
+      for (const i of issues) emit({ worker, status: 'critique', target: `scorer:${i.criterionId}`, detail: i.feedback });
+      if (!issues.length) emit({ worker, status: 'passed', detail: r.note });
+      return issues.map((i) => `- ${c.title} on ${i.criterionId}: ${i.feedback}`);
+    }));
+    return lines.flat().join('\n') || '(no concerns)';
+  }
+
   const verifierRetries: Record<string, number> = {};
   const judgeRetries: Record<string, number> = {};
   let verdict: Verdict | null = null;
   let pending: Array<[string, string | undefined]> = ids.map((id) => [id, undefined]);
   let stepLimited = false;
+  let reviewed = false;
 
   /** Counts a retry for each sent-back criterion; past MAX_RETRIES the sender stops with `reason`. */
   function sendBack(worker: string, reason: StopReason, counts: Record<string, number>, back: Array<[string, string]>) {
@@ -332,10 +405,17 @@ export async function runAgents(input: {
     }
     emit({ worker: 'verifier', status: 'passed', detail: 'every quote is in the CV' });
 
+    // The panel runs once, on the first verified scores; after a send-back the judge rechecks the revision alone,
+    // so a critique the judge already weighed cannot keep the loop going.
+    let panel = '';
+    if (!reviewed) {
+      reviewed = true;
+      panel = `\n\nREVIEW PANEL\n${await review()}`;
+      if (failures.length) break;
+    }
+
     emit({ worker: 'judge', status: 'running' });
-    const list = criteria.map((c) => `- ${c.id}: ${c.name} (evidence: ${c.evidenceHint})`).join('\n');
-    const given = ids.map((id) => JSON.stringify({ criterionId: id, ...scores[id] })).join('\n');
-    const v = await call<Verdict>('judge', JUDGE, `JOB\n${input.job.title}\n${input.job.description.slice(0, 4000)}\n\nCRITERIA\n${list}\n\nSCORES\n${given}`, judgeSchema);
+    const v = await call<Verdict>('judge', JUDGE, `${jobText}\n\nCRITERIA\n${list}\n\nSCORES\n${given()}${panel}`, judgeSchema);
     if (!v) break;
     const byId = new Map<string, string[]>(); // one re-score per criterion, even if the judge names it twice
     for (const r of v.rejections ?? []) if (ids.includes(r.criterionId)) byId.set(r.criterionId, [...(byId.get(r.criterionId) ?? []), r.feedback]);

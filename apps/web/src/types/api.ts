@@ -286,7 +286,7 @@ export interface AgentCriterion {
 export interface AgentEvent {
   t: number;
   worker: string;
-  status: 'running' | 'scored' | 'passed' | 'rejected' | 'stopped';
+  status: 'running' | 'scored' | 'passed' | 'rejected' | 'critique' | 'stopped';
   reason?: StopReason;
   target?: string;
   retry?: number;

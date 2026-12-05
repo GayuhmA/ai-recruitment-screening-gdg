@@ -17,7 +17,7 @@ const REASON: Record<StopReason, string> = {
   budget_exceeded: 'token budget used up',
 };
 
-type State = 'idle' | 'running' | 'scored' | 'passed' | 'rejected' | 'done' | 'failed';
+type State = 'idle' | 'running' | 'scored' | 'passed' | 'flagged' | 'rejected' | 'done' | 'failed';
 type Node = { worker: string; title: string; meta: string };
 
 const STYLE: Record<State, string> = {
@@ -25,17 +25,18 @@ const STYLE: Record<State, string> = {
   running: 'border-blue-500 bg-blue-500/10 motion-safe:animate-pulse',
   scored: 'border-emerald-600/70 bg-zinc-900',
   passed: 'border-emerald-600/70 bg-zinc-900',
+  flagged: 'border-violet-500/70 bg-violet-500/10',
   rejected: 'border-amber-500 bg-amber-500/10',
   done: 'border-emerald-600/70 bg-zinc-900',
   failed: 'border-red-500 bg-red-500/10',
 };
 const TEXT: Record<State, string> = {
   idle: 'text-zinc-500', running: 'text-blue-400', scored: 'text-emerald-400', passed: 'text-emerald-400',
-  rejected: 'text-amber-400', done: 'text-emerald-400', failed: 'text-red-400',
+  flagged: 'text-violet-300', rejected: 'text-amber-400', done: 'text-emerald-400', failed: 'text-red-400',
 };
 const DOT: Record<State, string> = {
   idle: 'bg-zinc-600', running: 'bg-blue-400 motion-safe:animate-pulse', scored: 'bg-emerald-400', passed: 'bg-emerald-400',
-  rejected: 'bg-amber-400', done: 'bg-emerald-400', failed: 'bg-red-400',
+  flagged: 'bg-violet-400', rejected: 'bg-amber-400', done: 'bg-emerald-400', failed: 'bg-red-400',
 };
 
 /** Where a worker is now, from its own latest event (the worker writes "running" before each call). */
@@ -43,7 +44,8 @@ function stateOf(run: AgentRun, worker: string, nowT: number) {
   const mine = run.events.filter((e) => e.worker === worker);
   const last = mine[mine.length - 1];
   const scored = [...mine].reverse().find((e) => e.status === 'scored');
-  const sentBack = [...run.events].reverse().find((e) => e.target === worker);
+  const sentBack = [...run.events].reverse().find((e) => e.target === worker && e.status === 'rejected');
+  const concerns = mine.filter((e) => e.status === 'critique').length;
   const backAfterScore = sentBack && (!scored || sentBack.t >= scored.t) ? sentBack : undefined;
   let state: State = 'idle';
   let label = run.status === 'done' ? 'did not run' : 'waiting';
@@ -51,11 +53,15 @@ function stateOf(run: AgentRun, worker: string, nowT: number) {
     state = 'running';
     label = `${last.retry ? `retry ${last.retry} · ` : ''}working… ${Math.max(0, nowT - last.t).toFixed(1)}s`;
   } else if (last?.status === 'stopped') {
-    state = last.reason === 'completed' ? 'done' : 'failed';
-    label = last.reason === 'completed' ? 'done' : `stopped: ${REASON[last.reason!]}`;
+    state = last.reason !== 'completed' ? 'failed' : concerns ? 'flagged' : 'done';
+    label = last.reason !== 'completed' ? `stopped: ${REASON[last.reason!]}`
+      : concerns ? `${concerns} concern${concerns > 1 ? 's' : ''} → judge` : 'done';
   } else if (last?.status === 'rejected') {
     state = 'rejected';
     label = `sent back ${last.target?.replace('scorer:', '') ?? ''}`;
+  } else if (last?.status === 'critique') {
+    state = 'flagged';
+    label = `flagged ${concerns}`;
   } else if (last?.status === 'passed') {
     state = 'passed';
     label = 'passed';
@@ -84,7 +90,15 @@ function nodesOf(run: AgentRun) {
     },
     { title: 'Scorers (parallel)', nodes: scorers },
     { title: 'Verifier', nodes: [{ worker: 'verifier', title: 'Verifier', meta: 'code · quotes really in the CV?' }] },
-    { title: 'Judge', nodes: [{ worker: 'judge', title: 'Judge', meta: 'LLM · scores match evidence?' }] },
+    {
+      title: 'Review panel (reflection, parallel)',
+      nodes: [
+        { worker: 'critic:hiring_manager', title: 'Hiring manager', meta: 'LLM · fits the role?' },
+        { worker: 'critic:tech_lead', title: 'Tech lead', meta: 'LLM · evidence deep enough?' },
+        { worker: 'critic:fairness', title: 'Fair-hiring reviewer', meta: 'LLM · only job-related?' },
+      ],
+    },
+    { title: 'Judge', nodes: [{ worker: 'judge', title: 'Judge', meta: 'LLM · weighs evidence and critiques' }] },
   ];
 }
 
@@ -95,6 +109,7 @@ const SIDE: Node[] = [
 
 function describe(e: AgentEvent, run: AgentRun) {
   const name = (w?: string) => {
+    if (w?.startsWith('critic:')) return w.slice(7).replace('_', ' ');
     if (!w?.startsWith('scorer:')) return w ?? '';
     const c = run.criteria?.find((x) => `scorer:${x.id}` === w);
     return `scorer "${c?.name ?? w.slice(7)}"`;
@@ -104,6 +119,7 @@ function describe(e: AgentEvent, run: AgentRun) {
     case 'scored': return `${name(e.worker)} gave ${e.score}/5${e.detail ? ` — “${e.detail}”` : ''}`;
     case 'passed': return `${name(e.worker)} passed${e.detail ? `: ${e.detail}` : ''}`;
     case 'rejected': return `${name(e.worker)} sent ${name(e.target)} back: ${e.detail ?? ''}`;
+    case 'critique': return `${name(e.worker)} questions ${name(e.target)}: ${e.detail ?? ''}`;
     case 'stopped': return `${name(e.worker)} stopped: ${REASON[e.reason!] ?? e.reason}${e.detail ? ` (${e.detail})` : ''}`;
   }
 }
@@ -253,7 +269,7 @@ export function AgentPipeline({ cvId, compact = false }: { cvId: string; compact
         {run.events.map((e, i) => (
           <li key={i} className="grid grid-cols-[48px_1fr] gap-2">
             <span className="tabular-nums text-zinc-600">{e.t.toFixed(1)}s</span>
-            <span className={e.status === 'stopped' && e.reason !== 'completed' ? 'text-red-300' : e.status === 'rejected' ? 'text-amber-300' : 'text-zinc-300'}>
+            <span className={e.status === 'stopped' && e.reason !== 'completed' ? 'text-red-300' : e.status === 'rejected' ? 'text-amber-300' : e.status === 'critique' ? 'text-violet-300' : 'text-zinc-300'}>
               {describe(e, run)}
             </span>
           </li>
