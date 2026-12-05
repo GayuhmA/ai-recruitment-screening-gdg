@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { queryKeys } from '@/lib/query-client';
-import type { CvDocument, CvFilterParams } from '@/types/api';
+import type { CvDocument, CvFilterParams, CvStatusResponse } from '@/types/api';
 
 /**
  * Hook to fetch list of CV documents with filters
@@ -32,7 +32,10 @@ export function useCV(cvId: string | undefined) {
  */
 export function useCVStatus(
   cvId: string | undefined, 
-  options?: { enabled?: boolean; refetchInterval?: number | false }
+  options?: {
+    enabled?: boolean;
+    refetchInterval?: number | false | ((query: { state: { data?: CvStatusResponse } }) => number | false);
+  }
 ) {
   return useQuery({
     queryKey: queryKeys.cvs.status(cvId!),
@@ -71,7 +74,7 @@ export function useUploadCV() {
       onProgress?: (progress: number) => void 
     }) =>
       api.cvs.upload(applicationId, file, onProgress),
-    onSuccess: (newCV) => {
+    onSuccess: (newCV, { applicationId }) => {
       toast.success('CV uploaded successfully', {
         description: 'Your CV is now being processed',
       });
@@ -81,17 +84,14 @@ export function useUploadCV() {
       
       // Invalidate application detail (now has CV)
       queryClient.invalidateQueries({ 
-        queryKey: queryKeys.applications.detail(newCV.applicationId) 
+        queryKey: queryKeys.applications.detail(applicationId) 
       });
       
       // Invalidate ALL application lists
       queryClient.invalidateQueries({ queryKey: queryKeys.applications.all });
       
-      // Cache the new CV
-      queryClient.setQueryData(queryKeys.cvs.detail(newCV.id), newCV);
-      
       // Start monitoring this CV
-      queryClient.invalidateQueries({ queryKey: queryKeys.cvs.status(newCV.id) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.cvs.status(newCV.cvDocumentId) });
     },
     onError: (error: any) => {
       toast.error('Failed to upload CV', {

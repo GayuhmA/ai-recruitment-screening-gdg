@@ -7,6 +7,7 @@ import cors from '@fastify/cors';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { refreshMarketInsight } from './ai/holistic.js';
+import { refreshCriteria } from './ai/agents.js';
 import { COMPONENTS, resolveWeights, weightedScore, type Breakdown } from './ai/scoring.js';
 import {
   hashPassword,
@@ -740,6 +741,7 @@ app.post('/jobs', {
     });
     // Background: a grounded search takes 5-15 s, so job creation does not wait for it.
     void refreshMarketInsight(job.id);
+    void refreshCriteria(job.id);
     return job;
   },
 });
@@ -799,6 +801,14 @@ app.patch('/jobs/:jobId', {
       (body.description !== undefined && body.description !== exists.description) ||
       (body.location !== undefined && body.location !== exists.location);
     if (roleChanged) updateData.marketInsight = Prisma.DbNull;
+    // The planner reads title, description and required skills: new ones need new criteria.
+    const criteriaStale =
+      (body.title !== undefined && body.title !== exists.title) ||
+      (body.description !== undefined && body.description !== exists.description) ||
+      (body.requirements !== undefined &&
+        JSON.stringify(body.requirements.requiredSkills ?? []) !==
+          JSON.stringify((exists.requirements as { requiredSkills?: unknown } | null)?.requiredSkills ?? []));
+    if (criteriaStale) updateData.criteria = Prisma.DbNull;
 
     const job = await prisma.job.update({
       where: { id: params.jobId },
@@ -825,6 +835,7 @@ app.patch('/jobs/:jobId', {
       );
     }
     if (roleChanged) void refreshMarketInsight(params.jobId);
+    if (criteriaStale) void refreshCriteria(params.jobId);
     return job;
   },
 });
@@ -1567,6 +1578,7 @@ app.get('/cvs/:cvId/status', { preHandler: requireAuth }, async (req) => {
       errorMessage: true,
       failReason: true,
       updatedAt: true,
+      agentRun: true,
     },
   });
   return cv ?? { message: 'not found' };

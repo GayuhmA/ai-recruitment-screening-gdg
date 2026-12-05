@@ -94,6 +94,7 @@ export interface ScoreBreakdown {
   insights: string[];
   summary: string;
   weights: ScoringWeights;
+  criteria?: Array<{ id: string; name: string; component: keyof ScoringWeights; score: number; reasoning: string; evidence: string[] }>;
 }
 
 export interface Job {
@@ -270,12 +271,46 @@ export interface ApplicationListResponse extends PaginatedResponse<Application> 
 
 export interface CvListResponse extends PaginatedResponse<CvDocument> {}
 
+export type StopReason =
+  | 'completed' | 'judge_rejected' | 'step_limit' | 'tool_error'
+  | 'parse_failed' | 'invalid_evidence' | 'timeout' | 'budget_exceeded';
+
+export interface AgentCriterion {
+  id: string;
+  name: string;
+  component: keyof ScoringWeights;
+  weight: number;
+  evidenceHint: string;
+}
+
+export interface AgentEvent {
+  t: number;
+  worker: string;
+  status: 'running' | 'scored' | 'passed' | 'rejected' | 'stopped';
+  reason?: StopReason;
+  target?: string;
+  retry?: number;
+  score?: number;
+  detail?: string;
+  tokens?: number;
+}
+
+/** The multi-agent run of one CV, saved event by event while the worker runs. */
+export interface AgentRun {
+  status: 'running' | 'done';
+  startedAt: string;
+  criteria?: AgentCriterion[];
+  events: AgentEvent[];
+  final?: { score: number | null; reason: StopReason };
+}
+
 export interface CvStatusResponse {
   id: string;
   status: CvStatus;
   errorMessage: string | null;
   failReason: CvFailReason | null;
   updatedAt: string;
+  agentRun?: AgentRun | null;
 }
 
 export interface CvAiAnalysisResponse {

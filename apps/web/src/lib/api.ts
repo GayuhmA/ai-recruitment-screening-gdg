@@ -609,7 +609,7 @@ export const cvsAPI = {
     applicationId: string, 
     file: File, 
     onProgress?: (progress: number) => void
-  ): Promise<CvDocument> {
+  ): Promise<{ cvDocumentId: string; status: CvDocument['status'] }> {
     return httpClient.uploadFile(`/applications/${applicationId}/cv`, file, 'cv', true, onProgress);
   },
 

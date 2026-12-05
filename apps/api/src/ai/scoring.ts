@@ -10,8 +10,12 @@ export type Assessment = {
   insights: string[];
   summary: string;
 };
+/** One multi-agent scorer's answer (1-5), shown under its component. */
+export type CriterionResult = {
+  id: string; name: string; component: Component; score: number; reasoning: string; evidence: string[];
+};
 /** Stored on JobCandidateMatch.breakdown; the weights are kept so the score can be explained later. */
-export type Breakdown = Assessment & { weights: ScoringWeights };
+export type Breakdown = Assessment & { weights: ScoringWeights; criteria?: CriterionResult[] };
 
 export const DEFAULT_WEIGHTS: ScoringWeights = { skills: 35, experience: 30, cvQuality: 20, marketFit: 15 };
 
@@ -32,12 +36,4 @@ export function weightedScore(components: Assessment['components'], weights: Sco
     0,
   );
   return Math.round(sum / total);
-}
-
-const squash = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
-
-/** Drops evidence the model did not take from the CV: a quote must appear in the CV text (case and whitespace ignored). */
-export function keepVerbatimQuotes(quotes: string[], cvText: string): string[] {
-  const cv = squash(cvText);
-  return quotes.filter((q) => typeof q === 'string' && squash(q).length >= 8 && cv.includes(squash(q)));
 }

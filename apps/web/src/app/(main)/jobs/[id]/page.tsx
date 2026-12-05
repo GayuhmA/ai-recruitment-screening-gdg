@@ -62,6 +62,7 @@ import { useState, useRef, useMemo } from 'react';
 import { Sidebar } from '@/components/layout/sidebar';
 import { useJob, useJobCandidates, useUpdateJob, useDeleteJob } from '@/hooks/useJobs';
 import { WeightsEditor, MarketInsightCard, DEFAULT_WEIGHTS } from '@/components/features/holistic-score';
+import { AgentPipeline } from '@/components/features/agent-pipeline';
 import { useUploadCV } from '@/hooks/useCVs';
 import { JobStatus } from '@/types/api';
 import { format } from 'date-fns';
@@ -74,6 +75,8 @@ interface FileUploadStatus {
   status: 'pending' | 'uploading' | 'processing' | 'complete' | 'error';
   progress: number;
   error?: string;
+  cvId?: string;
+  candidateId?: string;
 }
 
 // Helper function to get initials
@@ -313,17 +316,18 @@ export default function JobDetailPage({
 
           updateFileStatus(i, { progress: 60 });
 
-          // Upload CV
-          await uploadCVMutation.mutateAsync({
+          // Upload CV; the AI's live run then shows under the file
+          const uploaded = await uploadCVMutation.mutateAsync({
             applicationId: application.id,
             file: fileStatus.file,
           });
 
-          updateFileStatus(i, { progress: 80, status: 'processing' });
-
-          setTimeout(() => {
-            updateFileStatus(i, { progress: 100, status: 'complete' });
-          }, 1500);
+          updateFileStatus(i, {
+            progress: 100,
+            status: 'complete',
+            cvId: uploaded.cvDocumentId,
+            candidateId: candidate.id,
+          });
 
           successCount++;
         } catch (error) {
@@ -352,23 +356,6 @@ export default function JobDetailPage({
         queryKey: queryKeys.jobs.detail(id),
       });
 
-      setTimeout(() => {
-        const allDone = fileStatuses.every(
-          (f) => f.status === 'complete' || f.status === 'error',
-        );
-        if (allDone) {
-          setIsUploadDialogOpen(false);
-          setFileStatuses([]);
-          
-          // Final refresh after dialog closes to ensure UI is updated
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.jobs.candidates(id),
-          });
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.candidates.all,
-          });
-        }
-      }, 3000);
     } catch (error) {
       console.error('Failed to process CVs:', error);
     } finally {
@@ -510,7 +497,7 @@ export default function JobDetailPage({
                           Upload Candidates
                         </Button>
                       </DialogTrigger>
-                      <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-lg">
+                      <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-2xl">
                         <DialogHeader>
                           <DialogTitle className="text-xl flex items-center gap-2">
                             Upload Candidate Resumes
@@ -570,7 +557,7 @@ export default function JobDetailPage({
                               <p className="text-sm text-zinc-400 mb-2">
                                 Files ({fileStatuses.length}):
                               </p>
-                              <div className="max-h-48 overflow-y-auto space-y-2">
+                              <div className="max-h-[55vh] overflow-y-auto space-y-2">
                                 {fileStatuses.map((fileStatus, index) => (
                                   <div
                                     key={`${fileStatus.file.name}-${index}`}
@@ -649,11 +636,18 @@ export default function JobDetailPage({
                                       </div>
                                     )}
 
-                                    {fileStatus.status === 'complete' && (
-                                      <p className="text-xs text-emerald-400">
-                                        ✓ CV uploaded & queued for AI
-                                        analysis
-                                      </p>
+                                    {fileStatus.status === 'complete' && fileStatus.cvId && (
+                                      <div className="space-y-1">
+                                        <AgentPipeline cvId={fileStatus.cvId} compact />
+                                        {fileStatus.candidateId && (
+                                          <Link
+                                            href={`/candidates/${fileStatus.candidateId}`}
+                                            className="text-xs text-violet-400 hover:underline"
+                                          >
+                                            Watch in detail →
+                                          </Link>
+                                        )}
+                                      </div>
                                     )}
                                     {fileStatus.status === 'error' && (
                                       <p className="text-xs text-red-400">
@@ -785,7 +779,7 @@ export default function JobDetailPage({
                       open={isEditDialogOpen}
                       onOpenChange={setIsEditDialogOpen}
                     >
-                      <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-lg">
+                      <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-2xl">
                         <DialogHeader>
                           <DialogTitle className="text-xl text-white">
                             Edit Job
@@ -1201,7 +1195,7 @@ export default function JobDetailPage({
 
         {/* Edit Job Dialog */}
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-          <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-lg">
+          <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-2xl">
             <DialogHeader>
               <DialogTitle className="text-xl">Edit Job</DialogTitle>
               <DialogDescription className="text-zinc-400">

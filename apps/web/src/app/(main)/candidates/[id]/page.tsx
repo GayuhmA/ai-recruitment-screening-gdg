@@ -32,6 +32,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { MatchScoreRing } from '@/components/features/match-score-ring';
 import { ScoreBreakdownView } from '@/components/features/holistic-score';
+import { AgentPipeline } from '@/components/features/agent-pipeline';
 import { useState, useEffect } from 'react';
 import { Sidebar } from '@/components/layout/sidebar';
 import { useCandidate } from '@/hooks/useCandidates';
@@ -496,6 +497,21 @@ export default function CandidateDetailPage({
                     )}
                   </CardContent>
                 </Card>
+
+                {/* Multi-agent run: live while the CV is processed, its record afterwards */}
+                {cvId && (
+                  <Card className="bg-zinc-900 border-zinc-800">
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-base text-white flex items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-violet-400" />
+                        AI pipeline
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <AgentPipeline cvId={cvId} />
+                    </CardContent>
+                  </Card>
+                )}
 
                 {/* AI Reasoning */}
                 <Card className="bg-zinc-900 border-zinc-800">

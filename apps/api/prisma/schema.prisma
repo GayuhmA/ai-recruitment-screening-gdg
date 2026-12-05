@@ -74,6 +74,7 @@ model Job {
   requirements   Json?    // optional structured requirements later
   scoringWeights Json?    // { skills, experience, cvQuality, marketFit }; null = defaults
   marketInsight  Json?    // Gemini + Google Search summary of current listings for this role
+  criteria       Json?    // planner output (multi-agent scoring), cleared when the role changes
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -125,6 +126,7 @@ model CvDocument {
   extractedText String?
   errorMessage  String?
   failReason    CvFailReason?
+  agentRun      Json?         // live multi-agent run: events per worker, final score and stop reason
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 

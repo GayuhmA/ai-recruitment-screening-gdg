@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveWeights, weightedScore, keepVerbatimQuotes, DEFAULT_WEIGHTS } from './scoring.js';
+import { resolveWeights, weightedScore, DEFAULT_WEIGHTS } from './scoring.js';
 
 const components = {
   skills: { score: 20, rationale: '', evidence: [] },
@@ -25,12 +25,4 @@ test('weights need not sum to 100: they are normalised', () => {
 test('component scores are clamped to 0-100', () => {
   const wild = { ...components, skills: { score: 250, rationale: '', evidence: [] } };
   assert.equal(weightedScore(wild, { skills: 1, experience: 0, cvQuality: 0, marketFit: 0 }), 100);
-});
-
-test('only quotes that appear in the CV survive, whitespace and case ignored', () => {
-  const cv = 'Led a team of 5 engineers.\nCut  AWS costs by 30% in 2023.';
-  assert.deepEqual(
-    keepVerbatimQuotes(['cut aws costs by 30%', 'Built the moon', 'Led a team of 5 engineers.'], cv),
-    ['cut aws costs by 30%', 'Led a team of 5 engineers.'],
-  );
 });

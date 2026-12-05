@@ -13,7 +13,8 @@ import {
   performSmartMatching,
 } from './ai/smart-matcher.js';
 import { getObjectBuffer } from './lib/s3.js';
-import { assessCandidate, refreshMarketInsight, type MarketInsight } from './ai/holistic.js';
+import { refreshMarketInsight, type MarketInsight } from './ai/holistic.js';
+import { ParseError, planCriteria, runAgents, type AgentEvent, type AgentRun, type Criterion, type StopReason } from './ai/agents.js';
 import { resolveWeights, weightedScore, type Breakdown } from './ai/scoring.js';
 import { extractTextFromPdf } from './lib/pdf.js';
 
@@ -105,6 +106,7 @@ async function getJobDetails(jobId: string) {
       requirements: true,
       scoringWeights: true,
       marketInsight: true,
+      criteria: true,
     },
   });
 
@@ -119,6 +121,7 @@ async function getJobDetails(jobId: string) {
     requiredSkills: getJobSkillsFromRequirements(job.requirements),
     scoringWeights: job.scoringWeights,
     marketInsight: job.marketInsight as MarketInsight | null,
+    criteria: job.criteria as Criterion[] | null,
   };
 }
 
@@ -132,12 +135,43 @@ function isAiFailure(reason: string) {
   ].includes(reason);
 }
 
+/** The live run the recruiter watches: each event is saved in order, so polling always sees a consistent prefix. */
+function recorder(cvDocumentId: string) {
+  const started = Date.now();
+  const run: AgentRun = { status: 'running', startedAt: new Date(started).toISOString(), events: [] };
+  let chain: Promise<unknown> = Promise.resolve();
+  const save = () => {
+    const snapshot = JSON.parse(JSON.stringify(run)) as Prisma.InputJsonValue;
+    chain = chain
+      .then(() => prisma.cvDocument.update({ where: { id: cvDocumentId }, data: { agentRun: snapshot } }))
+      .catch((e) => console.warn('agentRun save failed:', e instanceof Error ? e.message : e));
+  };
+  save();
+  return {
+    run,
+    emit: (e: Omit<AgentEvent, 't'>) => {
+      run.events.push({ t: Math.round((Date.now() - started) / 100) / 10, ...e });
+      save();
+    },
+    finish: (final: AgentRun['final']) => {
+      if (run.status === 'done') return chain;
+      Object.assign(run, { status: 'done', final });
+      save();
+      return chain;
+    },
+  };
+}
+
+const reasonOf = (e: unknown): StopReason => (e instanceof ParseError ? 'parse_failed' : 'tool_error');
+const short = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 160);
+
 new Worker(
   'cv-processing',
   async (job) => {
     const { cvDocumentId } = job.data as { cvDocumentId: string };
 
     console.log(`🔄 Processing CV: ${cvDocumentId}`);
+    const rec = recorder(cvDocumentId);
 
     try {
       // 1. Get CV document metadata (storageKey for S3 download)
@@ -151,11 +185,14 @@ new Worker(
       }
 
       // 2. Download PDF from S3 and extract text
+      rec.emit({ worker: 'extract', status: 'running' });
       const pdfBuffer = await getObjectBuffer(cvDoc.storageKey);
       const extractedText = await extractTextFromPdf(pdfBuffer);
 
       if (!extractedText || extractedText.trim().length < 10) {
         // Empty text often means image-based/scanned PDF (needs OCR)
+        rec.emit({ worker: 'extract', status: 'stopped', reason: 'parse_failed', detail: 'no readable text (scanned PDF?)' });
+        await rec.finish({ score: null, reason: 'parse_failed' });
         await prisma.cvDocument.update({
           where: { id: cvDocumentId },
           data: {
@@ -172,16 +209,20 @@ new Worker(
         where: { id: cvDocumentId },
         data: { extractedText, status: 'TEXT_EXTRACTED' },
       });
+      rec.emit({ worker: 'extract', status: 'stopped', reason: 'completed', detail: `${extractedText.length} characters` });
 
       // 3. PHASE 1: Parse CV with AI (comprehensive extraction)
       let cvProfile: CvProfile;
       let usedFallback = false;
 
+      rec.emit({ worker: 'parser', status: 'running' });
       try {
         cvProfile = await parseCvWithAI(extractedText);
+        rec.emit({ worker: 'parser', status: 'stopped', reason: 'completed' });
         console.log(`✅ AI parsing successful for CV ${cvDocumentId}`);
       } catch (aiError) {
         console.warn(`⚠️ AI parsing failed, using fallback:`, aiError);
+        rec.emit({ worker: 'parser', status: 'stopped', reason: reasonOf(aiError), detail: `keyword fallback used: ${short(aiError)}` });
         cvProfile = parseCvFallback(extractedText);
         usedFallback = true;
       }
@@ -221,125 +262,159 @@ new Worker(
 
       const jobDetails = await getJobDetails(app.jobId);
 
-      // 5. PHASE 2: Generate context-aware summary
-      let contextualSummary: string;
-      let keyHighlights: string[];
-      let relevanceScore: number;
+      // 5-6. Summary and skill matching (supporting steps) run alongside the multi-agent scorers.
+      const support = async () => {
+        // 5. PHASE 2: Generate context-aware summary
+        let contextualSummary: string;
+        let keyHighlights: string[];
+        let relevanceScore: number;
 
-      if (!usedFallback) {
-        try {
-          const summaryResult = await generateContextualSummary(
-            cvProfile,
-            jobDetails,
-          );
-          contextualSummary = summaryResult.contextualSummary;
-          keyHighlights = summaryResult.keyHighlights;
-          relevanceScore = summaryResult.relevanceScore;
-          console.log(
-            `✅ Context-aware summary generated for CV ${cvDocumentId}`,
-          );
-        } catch (summaryError) {
-          console.warn(
-            `⚠️ Summary generation failed, using generic:`,
-            summaryError,
-          );
+        if (!usedFallback) {
+          try {
+            rec.emit({ worker: 'summary', status: 'running' });
+            const summaryResult = await generateContextualSummary(
+              cvProfile,
+              jobDetails,
+            );
+            contextualSummary = summaryResult.contextualSummary;
+            keyHighlights = summaryResult.keyHighlights;
+            relevanceScore = summaryResult.relevanceScore;
+            rec.emit({ worker: 'summary', status: 'stopped', reason: 'completed' });
+            console.log(
+              `✅ Context-aware summary generated for CV ${cvDocumentId}`,
+            );
+          } catch (summaryError) {
+            console.warn(
+              `⚠️ Summary generation failed, using generic:`,
+              summaryError,
+            );
+            rec.emit({ worker: 'summary', status: 'stopped', reason: reasonOf(summaryError), detail: 'generic summary used' });
+            contextualSummary = cvProfile.professionalSummary;
+            keyHighlights = cvProfile.skills.technical.slice(0, 5);
+            relevanceScore = 50;
+          }
+        } else {
+          // Use fallback summary
           contextualSummary = cvProfile.professionalSummary;
           keyHighlights = cvProfile.skills.technical.slice(0, 5);
-          relevanceScore = 50;
+          relevanceScore = 30; // Lower score for fallback
         }
-      } else {
-        // Use fallback summary
-        contextualSummary = cvProfile.professionalSummary;
-        keyHighlights = cvProfile.skills.technical.slice(0, 5);
-        relevanceScore = 30; // Lower score for fallback
-      }
 
-      await prisma.aiOutput.create({
-        data: {
-          cvDocumentId,
-          type: 'SUMMARY',
-          outputJson: {
-            contextualSummary,
-            keyHighlights,
-            relevanceScore,
-          } as any,
-          modelMeta: {
-            provider: usedFallback ? 'fallback' : 'gemini',
-            model: usedFallback
-              ? 'basic-template'
-              : process.env.GEMINI_MODEL || 'gemini-2.0-flash-exp',
+        await prisma.aiOutput.create({
+          data: {
+            cvDocumentId,
+            type: 'SUMMARY',
+            outputJson: {
+              contextualSummary,
+              keyHighlights,
+              relevanceScore,
+            } as any,
+            modelMeta: {
+              provider: usedFallback ? 'fallback' : 'gemini',
+              model: usedFallback
+                ? 'basic-template'
+                : process.env.GEMINI_MODEL || 'gemini-2.0-flash-exp',
+            },
           },
-        },
-      });
+        });
 
-      // 6. PHASE 3: Smart skill matching with AI
-      let matchScore: number;
-      let matchedSkills: string[];
-      let missingSkills: string[];
-      let matchExplanation: string | undefined;
+        // 6. PHASE 3: Smart skill matching with AI
+        let matchScore: number;
+        let matchedSkills: string[];
+        let missingSkills: string[];
+        let matchExplanation: string | undefined;
 
-      if (!usedFallback && jobDetails.requiredSkills.length > 0) {
-        try {
-          const smartMatch = await performSmartMatching(
-            cvProfile.skills.technical,
-            jobDetails.requiredSkills,
-          );
-          matchScore = smartMatch.overallMatchScore;
-          matchedSkills = [
-            ...smartMatch.exactMatches,
-            ...smartMatch.similarMatches.map((m) => m.candidateSkill),
-          ];
-          missingSkills = smartMatch.missingCritical;
-          matchExplanation = smartMatch.matchExplanation;
-          console.log(`✅ Smart matching completed: ${matchScore}% match`);
-        } catch (matchError) {
-          console.warn(`⚠️ Smart matching failed, using basic:`, matchError);
-          // Fallback to basic exact matching
-          const candidateSkillSet = new Set(
-            cvProfile.skills.technical.map(norm),
-          );
+        if (!usedFallback && jobDetails.requiredSkills.length > 0) {
+          try {
+            rec.emit({ worker: 'skills', status: 'running' });
+            const smartMatch = await performSmartMatching(
+              cvProfile.skills.technical,
+              jobDetails.requiredSkills,
+            );
+            matchScore = smartMatch.overallMatchScore;
+            matchedSkills = [
+              ...smartMatch.exactMatches,
+              ...smartMatch.similarMatches.map((m) => m.candidateSkill),
+            ];
+            missingSkills = smartMatch.missingCritical;
+            matchExplanation = smartMatch.matchExplanation;
+            rec.emit({ worker: 'skills', status: 'stopped', reason: 'completed', detail: `${matchScore}% of required skills` });
+            console.log(`✅ Smart matching completed: ${matchScore}% match`);
+          } catch (matchError) {
+            console.warn(`⚠️ Smart matching failed, using basic:`, matchError);
+            rec.emit({ worker: 'skills', status: 'stopped', reason: reasonOf(matchError), detail: 'exact matching used' });
+            // Fallback to basic exact matching
+            const candidateSkillSet = new Set(
+              cvProfile.skills.technical.map(norm),
+            );
+            const jobSkillsNorm = jobDetails.requiredSkills.map(norm);
+            matchedSkills = jobSkillsNorm.filter((s) => candidateSkillSet.has(s));
+            missingSkills = jobSkillsNorm.filter(
+              (s) => !candidateSkillSet.has(s),
+            );
+            matchScore =
+              jobSkillsNorm.length > 0
+                ? Math.round((matchedSkills.length / jobSkillsNorm.length) * 100)
+                : 0;
+          }
+        } else {
+          // Basic matching for fallback mode
+          const candidateSkillSet = new Set(cvProfile.skills.technical.map(norm));
           const jobSkillsNorm = jobDetails.requiredSkills.map(norm);
           matchedSkills = jobSkillsNorm.filter((s) => candidateSkillSet.has(s));
-          missingSkills = jobSkillsNorm.filter(
-            (s) => !candidateSkillSet.has(s),
-          );
+          missingSkills = jobSkillsNorm.filter((s) => !candidateSkillSet.has(s));
           matchScore =
             jobSkillsNorm.length > 0
               ? Math.round((matchedSkills.length / jobSkillsNorm.length) * 100)
               : 0;
         }
-      } else {
-        // Basic matching for fallback mode
-        const candidateSkillSet = new Set(cvProfile.skills.technical.map(norm));
-        const jobSkillsNorm = jobDetails.requiredSkills.map(norm);
-        matchedSkills = jobSkillsNorm.filter((s) => candidateSkillSet.has(s));
-        missingSkills = jobSkillsNorm.filter((s) => !candidateSkillSet.has(s));
-        matchScore =
-          jobSkillsNorm.length > 0
-            ? Math.round((matchedSkills.length / jobSkillsNorm.length) * 100)
-            : 0;
-      }
 
-      // 7. Holistic assessment: skills, related experience, how the CV is written, market fit.
-      // Its weighted score replaces the skill-only score; on failure the skill score stands.
-      let breakdown: Breakdown | undefined;
-      if (!usedFallback) {
-        try {
-          const market =
-            jobDetails.marketInsight ?? (await refreshMarketInsight(app.jobId));
-          const assessment = await assessCandidate(extractedText, jobDetails, market);
-          const weights = resolveWeights(jobDetails.scoringWeights);
-          breakdown = { ...assessment, weights };
-          matchScore = weightedScore(assessment.components, weights);
-          matchExplanation = assessment.summary || matchExplanation;
-          console.log(`✅ Holistic assessment: ${matchScore}%`);
-        } catch (assessError) {
-          console.warn(
-            '⚠️ Holistic assessment failed, keeping the skill score:',
-            assessError instanceof Error ? assessError.message : assessError,
-          );
+        return { matchScore, matchedSkills, missingSkills, matchExplanation };
+      };
+
+      // 7. Multi-agent scoring: planner (cached per job) → scorer per criterion → verifier → judge.
+      const agents = async () => {
+        let criteria = jobDetails.criteria;
+        if (criteria) {
+          rec.emit({ worker: 'planner', status: 'stopped', reason: 'completed', detail: 'criteria from cache (planned once per job)' });
+        } else {
+          rec.emit({ worker: 'planner', status: 'running' });
+          try {
+            const planned = await planCriteria(jobDetails);
+            criteria = planned.criteria;
+            await prisma.job.update({ where: { id: app.jobId }, data: { criteria } });
+            rec.emit({ worker: 'planner', status: 'stopped', reason: 'completed', tokens: planned.tokens });
+          } catch (e) {
+            rec.emit({ worker: 'planner', status: 'stopped', reason: reasonOf(e), detail: short(e) });
+            return { reason: reasonOf(e), assessment: null };
+          }
         }
+        rec.run.criteria = criteria;
+        let market = jobDetails.marketInsight;
+        if (!market) {
+          rec.emit({ worker: 'market', status: 'running' });
+          market = await refreshMarketInsight(app.jobId);
+          rec.emit(market
+            ? { worker: 'market', status: 'stopped', reason: 'completed', detail: market.grounded ? 'Google Search' : 'model knowledge' }
+            : { worker: 'market', status: 'stopped', reason: 'tool_error', detail: 'continuing without a market reference' });
+        }
+        return runAgents({ cv: extractedText, job: jobDetails, criteria, market, emit: rec.emit });
+      };
+
+      const [supported, agentResult] = await Promise.all([support(), agents()]);
+      const { matchedSkills, missingSkills } = supported;
+      let { matchScore, matchExplanation } = supported;
+
+      // The multi-agent score replaces the skill-only score; when the run stops early the skill score stands.
+      let breakdown: Breakdown | undefined;
+      if (agentResult.assessment) {
+        const weights = resolveWeights(jobDetails.scoringWeights);
+        breakdown = { ...agentResult.assessment, weights };
+        matchScore = weightedScore(agentResult.assessment.components, weights);
+        matchExplanation = agentResult.assessment.summary || matchExplanation;
       }
+      await rec.finish({ score: breakdown ? matchScore : null, reason: agentResult.reason });
+      console.log(`✅ Multi-agent run: ${agentResult.reason}, score ${matchScore}%`);
 
       // Store match result with AI explanation
       await prisma.jobCandidateMatch.upsert({
@@ -379,6 +454,11 @@ new Worker(
       const failReason = classifyFailReason(err);
       // Raw error text (S3, Prisma, Gemini internals) stays in the logs; users see a fixed message.
       const errorMessage = FAIL_MESSAGES[failReason];
+
+      if (rec.run.status !== 'done') {
+        rec.emit({ worker: 'pipeline', status: 'stopped', reason: 'tool_error', detail: errorMessage });
+        await rec.finish({ score: null, reason: 'tool_error' });
+      }
 
       console.error(
         `❌ CV processing failed for ${cvDocumentId}:`,
