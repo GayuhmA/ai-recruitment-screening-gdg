@@ -409,6 +409,51 @@ export default function CandidateDetailPage({
                   </CardContent>
                 </Card>
 
+                {/* Multi-agent run: live while the CV is processed, its record afterwards */}
+                {cvId && (
+                  <Card className="bg-zinc-900 border-zinc-800">
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-base text-white flex items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-violet-400" />
+                        AI pipeline
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <AgentPipeline cvId={cvId} />
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* AI Reasoning */}
+                <Card className="bg-zinc-900 border-zinc-800">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-base text-white flex items-center gap-2">
+                      <Lightbulb className="w-4 h-4 text-amber-400" />
+                      AI Reasoning
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {primaryApplication?.aiExplanation && (
+                      <p className="text-sm text-zinc-300 leading-relaxed">{primaryApplication.aiExplanation}</p>
+                    )}
+                    {primaryApplication?.breakdown ? (
+                      <ScoreBreakdownView breakdown={primaryApplication.breakdown} />
+                    ) : (
+                    <div className="p-4 rounded-lg bg-zinc-800/50 border border-zinc-700">
+                      <p className="text-sm text-zinc-300 leading-relaxed italic">
+                        &quot;Based on the candidate's profile, they have a{' '}
+                        {matchScore}% match score for this position.
+                        {matchedSkills.length > 0 &&
+                          ` Key strengths include ${matchedSkills.slice(0, 3).join(', ')}.`}
+                        {missingSkills.length > 0 &&
+                          ` Areas for development include ${missingSkills.slice(0, 2).join(' and ')}.`}
+                        &quot;
+                      </p>
+                    </div>
+                    )}
+                  </CardContent>
+                </Card>
+                
                 {/* Match Score */}
                 <Card className="bg-zinc-900 border-zinc-800">
                   <CardHeader className="pb-3">
@@ -494,51 +539,6 @@ export default function CandidateDetailPage({
                           ))}
                         </div>
                       </div>
-                    )}
-                  </CardContent>
-                </Card>
-
-                {/* Multi-agent run: live while the CV is processed, its record afterwards */}
-                {cvId && (
-                  <Card className="bg-zinc-900 border-zinc-800">
-                    <CardHeader className="pb-3">
-                      <CardTitle className="text-base text-white flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-violet-400" />
-                        AI pipeline
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <AgentPipeline cvId={cvId} />
-                    </CardContent>
-                  </Card>
-                )}
-
-                {/* AI Reasoning */}
-                <Card className="bg-zinc-900 border-zinc-800">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-base text-white flex items-center gap-2">
-                      <Lightbulb className="w-4 h-4 text-amber-400" />
-                      AI Reasoning
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    {primaryApplication?.aiExplanation && (
-                      <p className="text-sm text-zinc-300 leading-relaxed">{primaryApplication.aiExplanation}</p>
-                    )}
-                    {primaryApplication?.breakdown ? (
-                      <ScoreBreakdownView breakdown={primaryApplication.breakdown} />
-                    ) : (
-                    <div className="p-4 rounded-lg bg-zinc-800/50 border border-zinc-700">
-                      <p className="text-sm text-zinc-300 leading-relaxed italic">
-                        &quot;Based on the candidate's profile, they have a{' '}
-                        {matchScore}% match score for this position.
-                        {matchedSkills.length > 0 &&
-                          ` Key strengths include ${matchedSkills.slice(0, 3).join(', ')}.`}
-                        {missingSkills.length > 0 &&
-                          ` Areas for development include ${missingSkills.slice(0, 2).join(' and ')}.`}
-                        &quot;
-                      </p>
-                    </div>
                     )}
                   </CardContent>
                 </Card>
