@@ -1726,10 +1726,9 @@ app.get('/cvs/:cvId/ai', { preHandler: requireAuth }, async (req, reply) => {
         (x): x is string => typeof x === 'string',
       )
     : [];
-  const summary =
-    typeof (summaryOut?.outputJson as any)?.summary === 'string'
-      ? (summaryOut?.outputJson as any).summary
-      : null;
+  // The worker writes contextualSummary; `summary` is the key older CVs were saved with.
+  const summaryJson = summaryOut?.outputJson as any;
+  const summary = [summaryJson?.contextualSummary, summaryJson?.summary].find((s) => typeof s === 'string' && s.trim()) ?? null;
 
   return {
     status: cv.status,

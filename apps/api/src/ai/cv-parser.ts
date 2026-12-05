@@ -140,13 +140,29 @@ const cvProfileSchema: Schema = {
   ],
 };
 
+const EMAIL = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
+
 /**
  * Redact PII for security (minimal - email/phone only)
  */
 export function redactPII(input: string): string {
   return input
-    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '<EMAIL_HIDDEN>')
+    .replace(EMAIL, '<EMAIL_HIDDEN>')
     .replace(/\b(\+?\d[\d\s().-]{7,}\d)\b/g, '<PHONE_HIDDEN>');
+}
+
+/**
+ * Who the CV belongs to: the name the parser read and the first email in the raw text.
+ * The email comes from code because the LLM only ever sees it redacted; a fallback parse's name is a guess, so it is skipped.
+ */
+export function candidateIdentity(
+  text: string,
+  profile: CvProfile,
+  usedFallback: boolean,
+): { fullName?: string; email?: string } {
+  const name = usedFallback ? '' : (profile.personalInfo?.fullName ?? '').trim().slice(0, 200);
+  const email = text.match(EMAIL)?.[0]?.toLowerCase();
+  return { ...(name.length >= 2 ? { fullName: name } : {}), ...(email && email.length <= 254 ? { email } : {}) };
 }
 
 /**

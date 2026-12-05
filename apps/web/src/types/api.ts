@@ -314,7 +314,11 @@ export interface CvStatusResponse {
 }
 
 export interface CvAiAnalysisResponse {
-  aiOutputs: AiOutput[];
+  status: CvStatus;
+  skills: string[];
+  summary: string | null;
+  errorMessage: string | null;
+  failReason: CvFailReason | null;
 }
 
 export interface JobMatchResponse {

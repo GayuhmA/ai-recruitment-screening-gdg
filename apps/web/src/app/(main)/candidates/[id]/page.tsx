@@ -39,7 +39,7 @@ import { useCandidate } from '@/hooks/useCandidates';
 import { ApplicationStatus } from '@/types/api';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
-import { useDownloadCV, useCVPreviewUrl, useCVDownloadUrl } from '@/hooks/useCVs';
+import { useDownloadCV, useCVPreviewUrl, useCVDownloadUrl, useCVAiAnalysis } from '@/hooks/useCVs';
 
 type CandidateStatus = 'New' | 'Accepted' | 'Rejected';
 
@@ -120,7 +120,8 @@ export default function CandidateDetailPage({
     enabled: !!cvId && isCVReady 
   });
   const previewUrl = previewData?.url;
-  
+  const { data: aiAnalysis } = useCVAiAnalysis(isAISuccess ? cvId : undefined);
+
   // CV download URL - fetch when ready
   const { data: downloadData } = useCVDownloadUrl(cvId, { 
     enabled: !!cvId && isCVReady
@@ -477,7 +478,8 @@ export default function CandidateDetailPage({
                   </CardHeader>
                   <CardContent>
                     <p className="text-sm text-zinc-300 leading-relaxed">
-                      {candidate.experience ||
+                      {aiAnalysis?.summary ||
+                        candidate.experience ||
                         `${candidate.name} is a candidate with skills in ${matchedSkills.slice(0, 3).join(', ')}${matchedSkills.length > 3 ? ` and ${matchedSkills.length - 3} more` : ''}.`}
                     </p>
                   </CardContent>

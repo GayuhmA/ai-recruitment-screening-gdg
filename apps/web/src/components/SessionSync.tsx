@@ -34,11 +34,9 @@ export function SessionSync() {
         
         console.log('✅ Session synced to localStorage');
       }
-    } else if (status === 'unauthenticated') {
-      // Clear tokens when logged out
-      tokenManager.removeToken();
-      console.log('🔒 Session cleared from localStorage');
     }
+    // No NextAuth session is normal after an email login (it only sets the API token), so the token is
+    // never cleared here: logout goes through endSession(), and a dead token ends the session on 401.
   }, [session, status, refreshUser]);
 
   return null; // This component doesn't render anything
