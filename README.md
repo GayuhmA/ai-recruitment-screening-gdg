@@ -1,291 +1,80 @@
-# AI Recruitment Backend
+# AI Recruitment Screening
 
-> **Intelligent CV processing and candidate matching system powered by AI**
+Recruiter mengunggah CV kandidat untuk sebuah lowongan, lalu AI (Google Gemini) menilai kecocokannya dan
+menunjukkan prosesnya secara live.
 
-[![Deploy on Railway](https://railway.app/button.svg)](https://railway.app/new/template?template=https://github.com/GayuhmA/ai-recruitment-screening-gdg)
+- **Penilaian multi-agent:** planner menyusun kriteria per lowongan, satu scorer per kriteria berjalan paralel,
+  verifier (kode) memastikan setiap kutipan benar-benar ada di CV, review panel (hiring manager, tech lead,
+  fair-hiring reviewer) mengkritik skor, dan judge memutuskan kritik mana yang dikembalikan ke scorer untuk direvisi.
+- **Bobot per lowongan:** recruiter mengatur bobot skill, pengalaman, kualitas CV, dan kecocokan pasar.
+- **Saran AI saat menulis lowongan:** skill yang biasa diminta, draf deskripsi, kualifikasi umum.
+- **Login:** email + password, atau Google.
 
-A production-ready REST API built with Fastify, PostgreSQL, BullMQ, and Google Gemini AI for automated CV analysis and smart candidate-job matching.
+## Struktur
 
-## ✨ Features
+| Folder | Isi |
+|---|---|
+| `apps/api` | Fastify + Prisma (PostgreSQL) + BullMQ (Redis). Worker CV jalan di proses yang sama (`server.ts` meng-import `worker.ts`). |
+| `apps/web` | Next.js + NextAuth. |
 
-- 🔄 **Complete CRUD API** for Jobs, Candidates, Applications, and CVs
-- 🤖 **AI-Powered CV Analysis** using Google Gemini (structured extraction)
-- 📊 **Smart Matching Algorithm** with explainable skill-based scoring
-- 📄 **Async CV Processing** via BullMQ worker queue
-- 🔍 **Search & Pagination** with cursor-based navigation
-- 🗂️ **S3-Compatible Storage** (MinIO) for CV documents
-- ✅ **Type-Safe** with TypeScript, Zod validation, and Prisma ORM
-- 🎯 **Error Classification** with user-friendly failure reasons
+## Jalan di lokal
 
-## 🚀 Quick Start
-
-### Prerequisites
-- Node.js 18+
-- Docker & Docker Compose
-- Gemini API Key ([Get one here](https://ai.google.dev/))
-
-### Installation
+Butuh Node.js 20+, Docker, dan API key Gemini (https://aistudio.google.com/apikey).
 
 ```bash
-# Clone repository
-git clone <repo-url>
-cd ai-recruitment-backend
-
-# Install dependencies
 npm install
-
-# Setup environment
-cp .env.example .env
-# Edit .env and add your GEMINI_API_KEY
-
-# Start infrastructure (Postgres, Redis, MinIO)
-docker-compose up -d
-
-# Run database migrations
+docker-compose up -d                      # Postgres, Redis, MinIO
+cp apps/api/.env.example apps/api/.env    # isi GEMINI_API_KEY
+cp apps/web/.env.example apps/web/.env.local
 npm run prisma:migrate
-
-# Start API server (port 3001)
-npm run dev:api
-
-# Start worker (in separate terminal)
-npm run dev:worker
+npm run dev:api                           # API + worker, port 3001
+npm run dev:web                           # web, port 3000
 ```
 
-### Test the API
+`npm run dev` juga menyalakan `dev:worker`, sehingga worker jalan dua kali; cukup pakai `dev:api` dan `dev:web`.
 
-```powershell
-# Run basic CRUD tests
-.\test-api.ps1
+Tes unit AI: `cd apps/api && npx tsx --test src/ai/*.test.ts`.
 
-# Test full CV upload pipeline (requires sample-cv.pdf)
-.\test-cv-upload.ps1
-```
+## Deploy (gratis)
 
-## 📖 Documentation
+| Komponen | Layanan | Catatan |
+|---|---|---|
+| API + worker (Docker) | Render, region **Oregon** | Tidur setelah 15 menit tanpa request; bangun ±1 menit. |
+| Web | Vercel | `NEXT_PUBLIC_API_URL` = URL API Render. |
+| PostgreSQL | Neon | Pakai connection string *direct* (tanpa `-pooler`): `prisma migrate deploy` butuh koneksi langsung. |
+| Redis (BullMQ) | Upstash | Eviction harus mati (`noeviction`), kalau tidak job bisa hilang. URL diawali `rediss://`. |
+| File CV | Cloudflare R2 | Bucket `cv-docs`, token API dengan izin Object Read & Write. |
 
-**[📋 Complete API Documentation →](./API_DOCUMENTATION.md)**
+**Region API harus Oregon (atau region US lain), jangan Singapore.** Gemini menolak semua panggilan dari IP
+Render Singapore (`User location is not supported for the API use`), sehingga seluruh fitur AI gagal di sana.
+Database di Singapore tidak masalah, hanya menambah ±170 ms per query.
 
-Includes:
-- All REST endpoints with examples
-- Request/response schemas
-- Complete CV processing flow
-- Matching & ranking endpoints
-- Error handling guide
-- PowerShell test examples
+Langkah singkat:
 
-## 🏗️ Architecture
+1. Siapkan Neon, Upstash, R2, dan API key Gemini; kumpulkan nilainya.
+2. Render → **New Web Service** → repo ini, runtime Docker, region Oregon, health check path `/health`.
+3. Isi environment variable di dashboard Render (jangan pernah di file yang di-commit):
 
-```
-┌─────────────┐     ┌──────────────┐     ┌─────────────┐
-│   Fastify   │────▶│  PostgreSQL  │     │    Redis    │
-│  REST API   │     │  (Prisma)    │     │  (BullMQ)   │
-└──────┬──────┘     └──────────────┘     └──────┬──────┘
-       │                                         │
-       │            ┌──────────────┐            │
-       └───────────▶│    MinIO     │◀───────────┘
-                    │  (S3 Store)  │
-                    └──────────────┘
-                           │
-                    ┌──────▼──────┐
-                    │  BullMQ     │
-                    │  Worker     │
-                    └──────┬──────┘
-                           │
-                    ┌──────▼──────┐
-                    │   Gemini    │
-                    │     AI      │
-                    └─────────────┘
-```
+   | Variabel | Nilai |
+   |---|---|
+   | `NODE_ENV` | `production` |
+   | `GEMINI_MODEL` | `gemini-3.5-flash-lite` |
+   | `GEMINI_API_KEY` | dari Google AI Studio |
+   | `DATABASE_URL` | Neon, `postgresql://…neon.tech/neondb?sslmode=require` |
+   | `REDIS_URL` | Upstash, `rediss://default:…@….upstash.io:6379` |
+   | `S3_ENDPOINT` | `https://<account-id>.r2.cloudflarestorage.com` |
+   | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | dari token R2 |
+   | `S3_BUCKET` / `S3_REGION` / `S3_FORCE_PATH_STYLE` | `cv-docs` / `auto` / `true` |
+   | `JWT_SECRET` | string acak panjang; sama dengan sebelumnya kalau pindah server, agar user tidak ter-logout |
+   | `FRONTEND_URL` | URL web Vercel (satu-satunya origin yang diizinkan CORS) |
+   | `GOOGLE_CLIENT_ID` | dari Google Cloud Console, sama dengan di web |
 
-### Key Technologies
-- **Fastify** - High-performance Node.js web framework
-- **Prisma** - Type-safe ORM for PostgreSQL
-- **BullMQ** - Redis-based queue for async processing
-- **MinIO** - S3-compatible object storage
-- **Gemini AI** - Structured CV data extraction
-- **pdf-parse** - PDF text extraction
-- **Zod** - Runtime validation
+   `PORT` diisi Render sendiri. Migrasi database jalan otomatis saat container start.
+4. Cek `https://<service>.onrender.com/health` → `{"ok":true}`.
+5. Di Vercel set `NEXT_PUBLIC_API_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+   lalu redeploy. Untuk login Google, tambahkan `https://<web>/api/auth/callback/google` sebagai redirect URI di
+   Google Cloud Console.
+6. Opsional: jadwal Upstash QStash `POST /health` tiap 10 menit agar API tidak tidur.
 
-## 📝 API Endpoints Overview
-
-### Core Resources
-- **Jobs**: Full CRUD + search
-- **Candidates**: Full CRUD + search
-- **Applications**: Create, list, update status, delete
-- **CVs**: Upload (multipart), list, detail, AI results, delete
-
-### Advanced Features
-- **Matching**: GET `/jobs/:id/matches` - Explainable match scores with skill breakdown
-- **Ranking**: GET `/jobs/:id/candidates` - Simple ranked candidate list
-- **Status Polling**: GET `/cvs/:id/status` - Track CV processing progress
-
-All list endpoints support:
-- Cursor-based pagination (`?cursor=uuid`)
-- Search queries (`?q=keyword`)
-- Filters (jobId, candidateId, status)
-- Configurable limits (`?limit=20`)
-
-## 🔄 CV Processing Pipeline
-
-1. **Upload** → CV saved to MinIO, job queued
-2. **Extract** → PDF text extraction via pdf-parse
-3. **Analyze** → Gemini AI extracts skills & summary (structured JSON)
-4. **Match** → Calculate similarity score vs. job requirements
-5. **Store** → Save AI outputs and matching results to database
-
-**Error Handling**: Failures classified as `AI_TIMEOUT`, `AI_FAILED`, `PDF_PARSE_FAILED`, etc.
-
-## 🧪 Testing
-
-```powershell
-# Health check
-curl http://127.0.0.1:3001/health
-
-# Create job
-Invoke-RestMethod -Uri "http://127.0.0.1:3001/jobs" -Method POST `
-  -Body '{"title":"Backend Dev","description":"Node.js expert"}' `
-  -ContentType "application/json"
-
-# Full test suite
-.\test-api.ps1
-.\test-cv-upload.ps1
-```
-
-## 🛠️ Development
-
-### Project Structure
-```
-src/
-├── server.ts          # Fastify REST API
-├── worker.ts          # BullMQ CV processor
-├── main.ts            # Server entry point
-├── lib/
-│   ├── db.ts          # Prisma client
-│   ├── bullmq.ts      # Queue setup
-│   ├── s3.ts          # MinIO operations
-│   ├── pdf.ts         # PDF parsing
-│   ├── gemini.ts      # Gemini AI client
-│   └── env.ts         # Environment config
-└── ai/
-    └── cv-extract.ts  # Gemini extraction logic
-
-prisma/
-├── schema.prisma      # Database schema
-└── migrations/        # Schema history
-
-test-api.ps1           # CRUD tests
-test-cv-upload.ps1     # End-to-end CV flow
-```
-
-### Available Scripts
-```bash
-npm run dev:api        # Start API server (watch mode)
-npm run dev:worker     # Start worker (watch mode)
-npm run prisma:migrate # Run migrations
-npm run prisma:studio  # Database GUI
-```
-
-## 🐛 Troubleshooting
-
-**Port in use**:
-```powershell
-Stop-Process -Id (Get-NetTCPConnection -LocalPort 3001).OwningProcess -Force
-```
-
-**Database issues**:
-```bash
-docker-compose restart postgres
-npm run prisma:migrate
-```
-
-**Worker not processing**:
-- Check Redis is running: `docker ps | grep redis`
-- Verify `GEMINI_API_KEY` in `.env`
-- Review worker terminal for errors
-
-## 📊 Database Schema
-
-- **Organization** → multiple **Users**, **Jobs**, **Candidates**
-- **Job** ← many **Applications** → **CandidateProfile**
-- **Application** ← many **CvDocuments** → many **AiOutputs**
-- **JobCandidateMatch**: Computed scores linking Jobs ↔ Candidates
-
-See [schema.prisma](./prisma/schema.prisma) for full details.
-
-## 🔐 Environment Variables
-
-```env
-# Required
-DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/ai_recruitment
-REDIS_HOST=127.0.0.1
-REDIS_PORT=6379
-S3_ENDPOINT=http://127.0.0.1:9000
-S3_ACCESS_KEY=minioadmin
-S3_SECRET_KEY=minioadmin
-S3_BUCKET_NAME=cv-docs
-GEMINI_API_KEY=your_key_here
-
-# Optional
-GEMINI_MODEL=gemini-2.0-flash-exp
-```
-
-## 📄 License
-
-MIT
-
-## 🤝 Contributing
-
-Contributions welcome! Please open an issue or PR.
-
----
-
-**[📋 View Complete API Documentation →](./API_DOCUMENTATION.md)**
-
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Pantau kuota: Gemini gratis punya batas per menit dan per hari (±13 panggilan per CV), dan Upstash gratis
+500 ribu perintah per bulan.

@@ -1,5 +1,5 @@
 # Render Blueprint: the API (with its BullMQ worker, same process) on Render's free plan.
-# Postgres = Neon, Redis = Upstash, CV files = Cloudflare R2. Step-by-step: RENDER_DEPLOY.md.
+# Postgres = Neon, Redis = Upstash, CV files = Cloudflare R2. Step-by-step: README.md (Deploy).
 # Values marked sync: false are secrets: Render asks for them when the Blueprint is created.
 services:
   - type: web
