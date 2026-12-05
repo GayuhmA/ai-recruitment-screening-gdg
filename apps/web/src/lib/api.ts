@@ -32,6 +32,8 @@ import type {
   CvAiAnalysisResponse,
   JobMatchesResponse,
   JobCandidateRankingsResponse,
+  MarketInsight,
+  JobSuggestion,
   SearchParams,
   ApplicationFilterParams,
   CvFilterParams,
@@ -86,6 +88,21 @@ export const tokenManager = {
     sessionStorage.setItem(USER_KEY, JSON.stringify(user));
   },
 };
+
+/**
+ * Logs out everywhere in this browser: the stored API token and the NextAuth session cookie.
+ * Clearing only the token is not enough, because SessionSync would copy it back from the session.
+ */
+export function endSession(): void {
+  stopTokenRefresh();
+  tokenManager.removeToken();
+  if (typeof window === 'undefined') return;
+  import('next-auth/react')
+    .then(({ signOut }) => signOut({ callbackUrl: '/login' }))
+    .catch(() => {
+      window.location.href = '/login';
+    });
+}
 
 // ===== Custom Error Class =====
 export class ApiClientError extends Error {
@@ -149,16 +166,16 @@ class HttpClient {
         errorMessage = response.statusText;
       }
 
-      // Handle 401 Unauthorized
+      // Handle 401 Unauthorized: the token expired or is invalid, so end the whole session
       if (response.status === 401) {
-        tokenManager.removeToken();
-        if (typeof window !== 'undefined') {
-          if (
-            window.location.pathname !== '/login' &&
-            window.location.pathname !== '/register'
-          ) {
-            window.location.href = '/login';
-          }
+        if (
+          typeof window === 'undefined' ||
+          (window.location.pathname !== '/login' &&
+            window.location.pathname !== '/register')
+        ) {
+          endSession();
+        } else {
+          tokenManager.removeToken();
         }
       }
 
@@ -453,11 +470,7 @@ export const authAPI = {
   },
 
   logout(): void {
-    stopTokenRefresh();
-    tokenManager.removeToken();
-    if (typeof window !== 'undefined') {
-      window.location.href = '/login';
-    }
+    endSession();
   },
 
   getCurrentUser() {
@@ -517,6 +530,17 @@ export const jobsAPI = {
 
   async getCandidates(jobId: string, params?: { limit?: number; cursor?: string }): Promise<JobCandidateRankingsResponse> {
     return httpClient.get(`/jobs/${jobId}/candidates`, params as any);
+  },
+  async refreshMarketInsight(jobId: string): Promise<MarketInsight> {
+    return httpClient.post(`/jobs/${jobId}/market-insight`, {});
+  },
+  async suggest(body: {
+    title: string;
+    description?: string;
+    location?: string;
+    requiredSkills?: string[];
+  }): Promise<JobSuggestion> {
+    return httpClient.post('/jobs/suggest', body);
   },
 };
 
@@ -594,7 +618,7 @@ export const cvsAPI = {
     applicationId: string, 
     file: File, 
     onProgress?: (progress: number) => void
-  ): Promise<CvDocument> {
+  ): Promise<{ cvDocumentId: string; status: CvDocument['status'] }> {
     return httpClient.uploadFile(`/applications/${applicationId}/cv`, file, 'cv', true, onProgress);
   },
 

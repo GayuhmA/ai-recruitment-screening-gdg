@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Download, FileText, Eye, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { useCV, useCVDownloadUrl, useDownloadCV } from '@/hooks/useCVs';
+import { useCV, useCVPreviewUrl, useDownloadCV } from '@/hooks/useCVs';
 import type { CvDocument } from '@/types/api';
 
 interface CVViewerProps {
@@ -16,7 +16,7 @@ export function CVViewer({ cvId }: CVViewerProps) {
   const [showPreview, setShowPreview] = useState(false);
   
   const { data: cv, isLoading: cvLoading } = useCV(cvId);
-  const { data: downloadData, isLoading: urlLoading } = useCVDownloadUrl(showPreview ? cvId : undefined);
+  const { data: downloadData, isLoading: urlLoading } = useCVPreviewUrl(showPreview ? cvId : undefined);
   const downloadMutation = useDownloadCV();
 
   const handleDownload = () => {

@@ -143,7 +143,7 @@ const cvProfileSchema: Schema = {
 /**
  * Redact PII for security (minimal - email/phone only)
  */
-function redactPII(input: string): string {
+export function redactPII(input: string): string {
   return input
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '<EMAIL_HIDDEN>')
     .replace(/\b(\+?\d[\d\s().-]{7,}\d)\b/g, '<PHONE_HIDDEN>');

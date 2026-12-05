@@ -71,40 +71,28 @@ export const authOptions: NextAuthOptions = {
       }
 
       // Google OAuth sign in
-      if (account?.provider === 'google' && profile?.email) {
-        try {
-          // Call backend to create/get user with Google account
-          const response = await fetch(
-            `${process.env.NEXT_PUBLIC_API_URL}/auth/google`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                email: profile.email,
-                name: profile.name || profile.email,
-                googleId: profile.sub,
-              }),
-            },
-          );
+      // Google OAuth sign in: the backend verifies Google's signed ID token itself
+      if (account?.provider === 'google') {
+        const response = await fetch(
+          `${process.env.NEXT_PUBLIC_API_URL}/auth/google`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ idToken: account.id_token }),
+          },
+        );
 
-          if (response.ok) {
-            const data = await response.json();
-            // Store backend user data in token
-            token.id = data.user.id;
-            token.role = data.user.role;
-            token.organizationId = data.user.organizationId;
-            token.accessToken = data.accessToken;
-            token.email = data.user.email;
-            token.name = data.user.fullName;
-          } else {
-            console.error(
-              'Failed to authenticate with backend:',
-              await response.text(),
-            );
-          }
-        } catch (error) {
-          console.error('Error calling backend Google auth:', error);
+        if (!response.ok) {
+          // Fail closed: no session without a backend token.
+          throw new Error('Google sign-in was rejected by the API');
         }
+        const data = await response.json();
+        token.id = data.user.id;
+        token.role = data.user.role;
+        token.organizationId = data.user.organizationId;
+        token.accessToken = data.accessToken;
+        token.email = data.user.email;
+        token.name = data.user.fullName;
       }
 
       return token;
@@ -134,7 +122,7 @@ export const authOptions: NextAuthOptions = {
 
   session: {
     strategy: 'jwt',
-    maxAge: 30 * 24 * 60 * 60, // 30 days
+    maxAge: 8 * 60 * 60, // 8 hours: the API token expires then too (TOKEN_TTL_SECONDS)
   },
 
   secret: process.env.NEXTAUTH_SECRET,

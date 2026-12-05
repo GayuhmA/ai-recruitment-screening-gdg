@@ -64,6 +64,39 @@ export interface User {
   createdAt: string;
 }
 
+export interface ScoringWeights {
+  skills: number;
+  experience: number;
+  cvQuality: number;
+  marketFit: number;
+}
+
+export interface MarketInsight {
+  summary: string;
+  typicalQualifications: string[];
+  commonSkills: string[];
+  typicalExperience: string;
+  sources: Array<{ title: string; url: string }>;
+  searchQueries: string[];
+  grounded?: boolean;
+  generatedAt: string;
+}
+
+export interface ScoreComponent {
+  score: number;
+  rationale: string;
+  evidence: string[];
+}
+
+/** Holistic assessment behind a match score. */
+export interface ScoreBreakdown {
+  components: Record<keyof ScoringWeights, ScoreComponent>;
+  insights: string[];
+  summary: string;
+  weights: ScoringWeights;
+  criteria?: Array<{ id: string; name: string; component: keyof ScoringWeights; score: number; reasoning: string; evidence: string[] }>;
+}
+
 export interface Job {
   id: string;
   organizationId: string;
@@ -78,6 +111,8 @@ export interface Job {
     education?: string;
     location?: string;
   } | null;
+  scoringWeights?: ScoringWeights;
+  marketInsight?: MarketInsight | null;
   createdAt: string;
   updatedAt: string;
   _count?: {
@@ -113,6 +148,8 @@ export interface Application {
   matchScore: number;
   matchedSkills?: string[];
   missingSkills?: string[];
+  aiExplanation?: string | null;
+  breakdown?: ScoreBreakdown | null;
   createdAt: string;
   updatedAt: string;
   job?: Job;
@@ -170,6 +207,7 @@ export interface CreateJobRequest {
     education?: string;
     location?: string;
   };
+  scoringWeights?: ScoringWeights;
 }
 
 export interface UpdateJobRequest {
@@ -183,6 +221,7 @@ export interface UpdateJobRequest {
     education?: string;
     location?: string;
   };
+  scoringWeights?: ScoringWeights;
 }
 
 export interface CreateCandidateRequest {
@@ -232,12 +271,46 @@ export interface ApplicationListResponse extends PaginatedResponse<Application> 
 
 export interface CvListResponse extends PaginatedResponse<CvDocument> {}
 
+export type StopReason =
+  | 'completed' | 'judge_rejected' | 'step_limit' | 'tool_error'
+  | 'parse_failed' | 'invalid_evidence' | 'timeout' | 'budget_exceeded';
+
+export interface AgentCriterion {
+  id: string;
+  name: string;
+  component: keyof ScoringWeights;
+  weight: number;
+  evidenceHint: string;
+}
+
+export interface AgentEvent {
+  t: number;
+  worker: string;
+  status: 'running' | 'scored' | 'passed' | 'rejected' | 'critique' | 'stopped';
+  reason?: StopReason;
+  target?: string;
+  retry?: number;
+  score?: number;
+  detail?: string;
+  tokens?: number;
+}
+
+/** The multi-agent run of one CV, saved event by event while the worker runs. */
+export interface AgentRun {
+  status: 'running' | 'done';
+  startedAt: string;
+  criteria?: AgentCriterion[];
+  events: AgentEvent[];
+  final?: { score: number | null; reason: StopReason };
+}
+
 export interface CvStatusResponse {
   id: string;
   status: CvStatus;
   errorMessage: string | null;
   failReason: CvFailReason | null;
   updatedAt: string;
+  agentRun?: AgentRun | null;
 }
 
 export interface CvAiAnalysisResponse {
@@ -273,6 +346,7 @@ export interface JobCandidateRanking {
   matchedSkills: string[];
   missingSkills: string[];
   aiExplanation: string | null;
+  breakdown?: ScoreBreakdown | null;
   cvStatus?: CvStatus;
 }
 
@@ -296,4 +370,13 @@ export interface ApplicationFilterParams extends PaginationParams {
 export interface CvFilterParams extends PaginationParams {
   applicationId?: string;
   status?: CvStatus;
+}
+
+/** AI help while writing a listing (POST /jobs/suggest); nothing is saved until the recruiter keeps it. */
+export interface JobSuggestion {
+  summary: string;
+  skills: Array<{ name: string; reason: string; priority: 'core' | 'nice' }>;
+  description: string;
+  qualifications: string[];
+  typicalExperience: string;
 }

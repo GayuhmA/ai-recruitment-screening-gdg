@@ -2,6 +2,7 @@ import {
   S3Client,
   PutObjectCommand,
   GetObjectCommand,
+  DeleteObjectsCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'crypto';
@@ -43,17 +44,34 @@ function getS3Client(): S3Client {
   return s3Client;
 }
 
-export async function putCvObject(fileBuffer: Buffer, mimeType: string) {
+/** Only PDFs are accepted, so the stored type is fixed rather than taken from the client. */
+export async function putCvObject(fileBuffer: Buffer) {
   const key = `cvs/${new Date().toISOString().slice(0, 10)}/${randomUUID()}`;
   await getS3Client().send(
     new PutObjectCommand({
       Bucket: process.env.S3_BUCKET!,
       Key: key,
       Body: fileBuffer,
-      ContentType: mimeType,
+      ContentType: 'application/pdf',
     }),
   );
   return key;
+}
+
+/** Removes CV files whose database rows were deleted, so candidate data does not linger in storage. */
+export async function deleteCvObjects(keys: string[]): Promise<void> {
+  for (let i = 0; i < keys.length; i += 1000) {
+    const batch = keys.slice(i, i + 1000);
+    const res = await getS3Client().send(
+      new DeleteObjectsCommand({
+        Bucket: process.env.S3_BUCKET!,
+        Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
+      }),
+    );
+    if (res.Errors?.length) {
+      throw new Error(`Failed to delete ${res.Errors.length} CV file(s)`);
+    }
+  }
 }
 
 export async function getObjectBuffer(key: string): Promise<Buffer> {
@@ -89,12 +107,16 @@ export async function getObjectBuffer(key: string): Promise<Buffer> {
  */
 export async function getPresignedDownloadUrl(
   key: string,
-  expiresIn: number = 3600,
+  expiresIn: number = 300,
+  disposition: 'inline' | 'attachment' = 'inline',
 ): Promise<string> {
   try {
     const command = new GetObjectCommand({
       Bucket: process.env.S3_BUCKET!,
       Key: key,
+      // Served as a PDF whatever was stored, so a file can never render as HTML.
+      ResponseContentType: 'application/pdf',
+      ResponseContentDisposition: `${disposition}; filename="cv.pdf"`,
     });
 
     const url = await getSignedUrl(getS3Client(), command, { expiresIn });

@@ -7,18 +7,23 @@ import { Label } from '@/components/ui/label';
 import { Mail, Lock, User, ArrowRight, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, FormEvent } from 'react';
+import { useState, useEffect, FormEvent } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { signIn } from 'next-auth/react';
-import { ApiClientError } from '@/lib/api';
+import { ApiClientError, healthAPI } from '@/lib/api';
 import { toast } from 'sonner';
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { register } = useAuth();
+  const { register, login } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Wake the free-plan API (it sleeps after 15 idle minutes) while the user is still typing.
+  useEffect(() => {
+    healthAPI.check().catch(() => {});
+  }, []);
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
@@ -37,8 +42,8 @@ export default function RegisterPage() {
     }
 
     // Validate password length
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters');
+    if (formData.password.length < 8) {
+      setError('Password must be at least 8 characters');
       return;
     }
 
@@ -50,8 +55,10 @@ export default function RegisterPage() {
         email: formData.email,
         password: formData.password,
       });
-      router.push('/login');
-      toast.success('Account created successfully! Please log in.');
+      // Sign straight in instead of sending the new user to the login form.
+      await login({ email: formData.email, password: formData.password });
+      router.push('/dashboard');
+      toast.success('Account created. Welcome!');
     } catch (err) {
       if (err instanceof ApiClientError) {
         setError(err.message);
@@ -154,7 +161,7 @@ export default function RegisterPage() {
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                     required
-                    minLength={6}
+                    minLength={8}
                     disabled={isLoading}
                     className="pl-10 bg-zinc-800 border-zinc-700 text-white placeholder:text-zinc-500 focus:border-violet-500 focus:ring-violet-500"
                   />

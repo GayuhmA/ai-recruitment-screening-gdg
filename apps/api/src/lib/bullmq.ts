@@ -8,6 +8,7 @@ function parseRedisUrl(url: string) {
       port: parseInt(parsed.port || '6379'),
       password: parsed.password || undefined,
       username: parsed.username || undefined,
+      tls: parsed.protocol === 'rediss:' ? {} : undefined, // Upstash only accepts TLS (rediss://)
     };
   } catch (err) {
     console.error('Failed to parse REDIS_URL, using defaults:', err);
