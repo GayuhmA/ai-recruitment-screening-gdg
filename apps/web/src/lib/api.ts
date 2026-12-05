@@ -33,6 +33,7 @@ import type {
   JobMatchesResponse,
   JobCandidateRankingsResponse,
   MarketInsight,
+  JobSuggestion,
   SearchParams,
   ApplicationFilterParams,
   CvFilterParams,
@@ -532,6 +533,14 @@ export const jobsAPI = {
   },
   async refreshMarketInsight(jobId: string): Promise<MarketInsight> {
     return httpClient.post(`/jobs/${jobId}/market-insight`, {});
+  },
+  async suggest(body: {
+    title: string;
+    description?: string;
+    location?: string;
+    requiredSkills?: string[];
+  }): Promise<JobSuggestion> {
+    return httpClient.post('/jobs/suggest', body);
   },
 };
 

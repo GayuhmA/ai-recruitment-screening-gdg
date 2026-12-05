@@ -50,11 +50,11 @@ const isBusy = (e: unknown) => /429|503|overloaded|unavailable|rate/i.test(Strin
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** One JSON call; retries twice when the provider is busy. Unparseable output throws ParseError. */
-export const geminiAsk: Ask = async <T>(_worker: string, system: string, user: string, schema: Schema) => {
+export const geminiAsk = async <T>(_worker: string, system: string, user: string, schema: Schema, maxOutputTokens = 1200) => {
   const model = gemini.getGenerativeModel({
     model: GEMINI_MODEL,
     systemInstruction: system,
-    generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0, maxOutputTokens: 1200 },
+    generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0, maxOutputTokens },
   });
   for (let attempt = 0; ; attempt++) {
     try {

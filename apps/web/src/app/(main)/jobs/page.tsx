@@ -38,6 +38,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { Sidebar } from '@/components/layout/sidebar';
 import { useJobs, useCreateJob } from '@/hooks/useJobs';
 import { WeightsEditor, DEFAULT_WEIGHTS } from '@/components/features/holistic-score';
+import { JobSuggestions } from '@/components/features/job-suggestions';
 import { JobStatus } from '@/types/api';
 import { format } from 'date-fns';
 
@@ -231,7 +232,7 @@ export default function JobsPage() {
                 Create Job
               </Button>
             </DialogTrigger>
-            <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-lg">
+            <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-lg max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle className="text-xl">
                   Create New Job
@@ -291,6 +292,20 @@ export default function JobsPage() {
                     </SelectContent>
                   </Select>
                 </div>
+                <JobSuggestions
+                  title={formData.title}
+                  description={formData.description}
+                  skills={formData.requiredSkills}
+                  onAddSkill={(skill) =>
+                    setFormData((prev) =>
+                      prev.requiredSkills.some((x) => x.toLowerCase() === skill.toLowerCase())
+                        ? prev
+                        : { ...prev, requiredSkills: [...prev.requiredSkills, skill] },
+                    )
+                  }
+                  onUseDescription={(text) => setFormData((prev) => ({ ...prev, description: text }))}
+                  disabled={createJobMutation.isPending}
+                />
                 <div className="space-y-2">
                   <Label className="text-zinc-300">Description</Label>
                   <Textarea

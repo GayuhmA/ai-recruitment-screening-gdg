@@ -371,3 +371,12 @@ export interface CvFilterParams extends PaginationParams {
   applicationId?: string;
   status?: CvStatus;
 }
+
+/** AI help while writing a listing (POST /jobs/suggest); nothing is saved until the recruiter keeps it. */
+export interface JobSuggestion {
+  summary: string;
+  skills: Array<{ name: string; reason: string; priority: 'core' | 'nice' }>;
+  description: string;
+  qualifications: string[];
+  typicalExperience: string;
+}

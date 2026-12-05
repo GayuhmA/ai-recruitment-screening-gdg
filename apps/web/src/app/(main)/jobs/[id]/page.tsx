@@ -63,6 +63,7 @@ import { Sidebar } from '@/components/layout/sidebar';
 import { useJob, useJobCandidates, useUpdateJob, useDeleteJob } from '@/hooks/useJobs';
 import { WeightsEditor, MarketInsightCard, DEFAULT_WEIGHTS } from '@/components/features/holistic-score';
 import { AgentPipeline } from '@/components/features/agent-pipeline';
+import { JobSuggestions } from '@/components/features/job-suggestions';
 import { useUploadCV } from '@/hooks/useCVs';
 import { JobStatus } from '@/types/api';
 import { format } from 'date-fns';
@@ -497,7 +498,7 @@ export default function JobDetailPage({
                           Upload Candidates
                         </Button>
                       </DialogTrigger>
-                      <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-2xl">
+                      <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-2xl max-h-[90vh] overflow-y-auto">
                         <DialogHeader>
                           <DialogTitle className="text-xl flex items-center gap-2">
                             Upload Candidate Resumes
@@ -779,7 +780,7 @@ export default function JobDetailPage({
                       open={isEditDialogOpen}
                       onOpenChange={setIsEditDialogOpen}
                     >
-                      <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-2xl">
+                      <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-2xl max-h-[90vh] overflow-y-auto">
                         <DialogHeader>
                           <DialogTitle className="text-xl text-white">
                             Edit Job
@@ -810,6 +811,18 @@ export default function JobDetailPage({
                             />
                           </div>
 
+                          <JobSuggestions
+                            title={editForm.title}
+                            description={editForm.description}
+                            skills={editForm.requiredSkills}
+                            onAddSkill={(skill) =>
+                    setEditForm((prev) =>
+                      prev.requiredSkills.some((x) => x.toLowerCase() === skill.toLowerCase())
+                        ? prev
+                        : { ...prev, requiredSkills: [...prev.requiredSkills, skill] },
+                    )}
+                            onUseDescription={(text) => setEditForm((prev) => ({ ...prev, description: text }))}
+                          />
                           <div className="space-y-2">
                             <Label
                               htmlFor="edit-description"
@@ -1195,7 +1208,7 @@ export default function JobDetailPage({
 
         {/* Edit Job Dialog */}
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-          <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-2xl">
+          <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-xl">Edit Job</DialogTitle>
               <DialogDescription className="text-zinc-400">
@@ -1280,6 +1293,18 @@ export default function JobDetailPage({
                   </SelectContent>
                 </Select>
               </div>
+              <JobSuggestions
+                title={editForm.title}
+                description={editForm.description}
+                skills={editForm.requiredSkills}
+                onAddSkill={(skill) =>
+                    setEditForm((prev) =>
+                      prev.requiredSkills.some((x) => x.toLowerCase() === skill.toLowerCase())
+                        ? prev
+                        : { ...prev, requiredSkills: [...prev.requiredSkills, skill] },
+                    )}
+                onUseDescription={(text) => setEditForm((prev) => ({ ...prev, description: text }))}
+              />
               <div className="space-y-2">
                 <Label className="text-zinc-300">Description</Label>
                 <Textarea

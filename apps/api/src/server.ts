@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { refreshMarketInsight } from './ai/holistic.js';
 import { refreshCriteria } from './ai/agents.js';
+import { suggestJob } from './ai/job-suggest.js';
 import { COMPONENTS, resolveWeights, weightedScore, type Breakdown } from './ai/scoring.js';
 import {
   hashPassword,
@@ -666,6 +667,29 @@ app.get('/jobs/:jobId', { preHandler: requireAuth }, async (req, reply) => {
       hired: hiredCount,
     },
   };
+});
+
+// AI help while the recruiter writes a listing: skills to add, a description draft, typical requirements.
+// Nothing is saved; the recruiter picks what to keep. Rate-limited because each call spends Gemini quota.
+app.post('/jobs/suggest', {
+  preHandler: requireAuth,
+  config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+  handler: async (req, reply) => {
+    const body = z
+      .object({
+        title: z.string().trim().min(2).max(200),
+        description: z.string().max(8000).optional(),
+        location: z.string().max(200).optional(),
+        requiredSkills: z.array(z.string().max(100)).max(50).optional(),
+      })
+      .parse(req.body);
+    try {
+      return await suggestJob(body);
+    } catch (err) {
+      req.log.warn({ err: err instanceof Error ? err.message : err }, 'job suggestion failed');
+      return reply.code(502).send({ message: 'AI suggestions are unavailable right now, try again later' });
+    }
+  },
 });
 
 // Regenerate the market reference now (the recruiter pressed "refresh", or the background run failed).
